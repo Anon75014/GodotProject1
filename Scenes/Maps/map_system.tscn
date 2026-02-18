@@ -109,7 +109,7 @@ shape = SubResource("CircleShape2D_d74h3")
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
 libraries = {
-"": SubResource("AnimationLibrary_c6t4c")
+&"": SubResource("AnimationLibrary_c6t4c")
 }
 
 [connection signal="input_event" from="." to="." method="_on_input_event"]
