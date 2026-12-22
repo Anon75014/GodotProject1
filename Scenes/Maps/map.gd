@@ -93,6 +93,10 @@ func _connect_lines(system: System) -> void:
 		lines.add_child(new_map_line)
 		
 func _on_map_system_selected(system: System) -> void:
+	if system.type == System.Type.ENNEMY or system.type == System.Type.BOSS:
+		get_tree().change_scene_to_file("res://Scenes/Maps/Fight_node_2.tscn")
+		return
+
 	for map_system: MapSystem in systems.get_children():
 		if map_system.system.row == system.row:
 			map_system.available = false

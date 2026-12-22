@@ -1,0 +1,295 @@
+extends Node2D
+# Draws shots (charge, travel, impact), torpedoes and explosions. Never affects combat:
+# damage is already decided when fire() is called. shot_landed tells the display
+# when to show it. Torpedoes are drawn where the simulation says they are.
+#
+# Ships are display dictionaries; only "type", "side" and "shown_pos" are read.
+
+signal shot_landed(target: Dictionary, damage: float)
+
+const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd")
+
+const CHARGE_TIME := 0.22
+const BEAM_GROW_TIME := 0.04
+const BEAM_TIME := 0.22
+const BULLET_SPEED := 1600.0
+const BLAST_TIME := 0.4
+const NUMBER_TIME := 0.9
+const NUMBER_RISE := 46.0
+# Font size of a damage number, from the weakest hit to the strongest.
+const NUMBER_SIZES := Vector2(13, 34)
+const NUMBER_MAX_DAMAGE := 100.0
+const WAVE_TIME := 0.1
+const IMPACT_TIME := 0.15
+const EXPLOSION_FPS := 12.0
+const ANIMATION_FPS := 15.0
+const BEAM_SCALE := 2.0
+const MUZZLE_DISTANCE := 34.0
+# Opposing beams in the same column sit side by side instead of overlapping.
+const BEAM_SIDE_OFFSET := 8.0
+
+var unit_to_screen: Callable
+var shots: Array = []
+var impacts: Array = []
+var blasts: Array = []
+var numbers: Array = []
+var torpedoes: Array = [] # The torpedoes in flight, from the simulation.
+var explosions: Array = []
+# Keeps textures alive: Godot renders them after _draw() has returned.
+var textures: Dictionary = {}
+
+
+# look: "beam", "wave" or "bullet", from the weapon data.
+func fire(source: Dictionary, target: Dictionary, look: String, is_rear: bool, damage: float) -> void:
+	shots.append({
+		"source": source, "target": target, "look": look, "rear": is_rear, "damage": damage,
+		"charge": 0.0 if look == "bullet" else CHARGE_TIME, "elapsed": 0.0, "travel": -1.0, "landed": false
+	})
+
+
+# Torpedo explosion, as wide as its damage area. Position and radius in units.
+func blast(at: Vector2, radius: float, side: String) -> void:
+	var center: Vector2 = unit_to_screen.call(at)
+	var edge: Vector2 = unit_to_screen.call(at + Vector2(radius, 0))
+	blasts.append({"at": center, "radius": edge.x - center.x, "color": PrototypeShipData.SHOT_COLORS[side], "ring_only": false, "elapsed": 0.0})
+
+
+# A damage number that floats up from the ship. Close hits on one ship are spread sideways.
+func show_damage(ship: Dictionary, damage: float) -> void:
+	var recent = numbers.filter(func(n): return is_same(n["ship"], ship) and n["elapsed"] < NUMBER_TIME * 0.4)
+	var slot = 0
+	while recent.any(func(n): return n["slot"] == slot):
+		slot += 1
+	numbers.append({"ship": ship, "damage": damage, "slot": slot, "elapsed": 0.0})
+
+
+# True while a ship still has a shot to release, so it is not shown exploding before.
+func is_charging(ship: Dictionary) -> bool:
+	return shots.any(func(s): return is_same(s["source"], ship) and s["elapsed"] < s["charge"])
+
+
+func explode(ship: Dictionary) -> void:
+	explosions.append({"ship": ship, "at": _screen_pos(ship), "elapsed": 0.0})
+
+
+func clear() -> void:
+	shots.clear()
+	impacts.clear()
+	blasts.clear()
+	numbers.clear()
+	torpedoes = []
+	explosions.clear()
+	queue_redraw()
+
+
+func advance(delta: float) -> void:
+	for shot in shots:
+		shot["elapsed"] += delta
+		if shot["travel"] < 0.0 and shot["elapsed"] >= shot["charge"]:
+			shot["travel"] = _travel_time(shot)
+			if shot["look"] == "wave": # The volley bursts all around the ship.
+				blasts.append({"at": _screen_pos(shot["source"]), "radius": 80.0, "color": _color(shot["source"]), "ring_only": true, "elapsed": 0.0})
+		if not shot["landed"] and shot["elapsed"] >= shot["charge"] + maxf(shot["travel"], 0.0):
+			shot["landed"] = true
+			impacts.append({"at": _target_point(shot), "color": _color(shot["source"]), "size": 0.4 if shot["look"] == "bullet" else 1.0, "elapsed": 0.0})
+			shot_landed.emit(shot["target"], shot["damage"])
+	for effect in impacts + blasts + explosions + numbers:
+		effect["elapsed"] += delta
+
+	shots = shots.filter(func(s): return not s["landed"] or (s["look"] == "beam" and s["elapsed"] < s["charge"] + BEAM_TIME))
+	impacts = impacts.filter(func(e): return e["elapsed"] < IMPACT_TIME)
+	blasts = blasts.filter(func(e): return e["elapsed"] < BLAST_TIME)
+	numbers = numbers.filter(func(e): return e["elapsed"] < NUMBER_TIME)
+	explosions = explosions.filter(func(e): return _explosion_frame(e) < _explosion_frame_count(e))
+	queue_redraw()
+
+
+func _draw() -> void:
+	for explosion in explosions:
+		_draw_explosion(explosion)
+	for item in blasts:
+		_draw_blast(item)
+	for torpedo in torpedoes:
+		_draw_torpedo(torpedo)
+	for shot in shots:
+		if shot["elapsed"] < shot["charge"]:
+			_draw_charge(shot)
+		else:
+			match shot["look"]:
+				"beam":
+					_draw_beam(shot)
+				"wave":
+					_draw_moving_sprite(shot, "wave", 1.5)
+				"bullet":
+					_draw_moving_sprite(shot, "bullet", 2.0)
+	for impact in impacts:
+		var t = impact["elapsed"] / IMPACT_TIME
+		draw_circle(impact["at"], lerpf(6.0, 20.0, t) * impact["size"], Color(impact["color"], 0.6 * (1.0 - t)))
+		draw_circle(impact["at"], lerpf(8.0, 2.0, t) * impact["size"], Color(1, 1, 1, 1.0 - t))
+	for number in numbers:
+		_draw_number(number)
+
+
+func _draw_number(number: Dictionary) -> void:
+	var t = number["elapsed"] / NUMBER_TIME
+	var strength = clampf(number["damage"] / NUMBER_MAX_DAMAGE, 0.0, 1.0)
+	var font_size = roundi(lerpf(NUMBER_SIZES.x, NUMBER_SIZES.y, strength))
+	# Slots 0, 1, 2, 3... sit at the center, right, left, further right...
+	var slot: int = number["slot"]
+	var side_step = ceilf(slot / 2.0) * (1.0 if slot % 2 == 1 else -1.0) * 38.0
+	var rise = NUMBER_RISE * (1.0 - pow(1.0 - t, 2.0))
+	var at = _screen_pos(number["ship"]) + Vector2(side_step - 60.0, -14.0 - rise)
+	var alpha = clampf((1.0 - t) * 2.5, 0.0, 1.0)
+	var color = Color(1.0, 0.55, 0.5, alpha) if number["ship"]["side"] == "player" else Color(1, 1, 1, alpha)
+	var text = str(roundi(number["damage"]))
+	var font = ThemeDB.fallback_font
+	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, 120.0, font_size, 6, Color(0, 0, 0, alpha * 0.9))
+	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, 120.0, font_size, color)
+
+
+func _draw_blast(item: Dictionary) -> void:
+	var t = item["elapsed"] / BLAST_TIME
+	var radius = item["radius"] * (1.0 - pow(1.0 - t, 3.0)) # Fast at first, then slows down.
+	var fade = 1.0 - t
+	if not item["ring_only"]:
+		draw_circle(item["at"], radius, Color(1.0, 0.5, 0.15, 0.45 * fade))
+		draw_circle(item["at"], radius * 0.6, Color(1.0, 0.85, 0.5, 0.6 * fade))
+		draw_circle(item["at"], radius * 0.3, Color(1, 1, 1, 0.8 * fade))
+	draw_arc(item["at"], radius, 0.0, TAU, 48, Color(item["color"], fade), 3.0)
+
+
+func _draw_torpedo(torpedo) -> void:
+	var side = "player" if torpedo.source.is_player else "enemy"
+	var at: Vector2 = unit_to_screen.call(Vector2(torpedo.x, torpedo.y))
+	var to: Vector2 = unit_to_screen.call(Vector2(torpedo.target_x, torpedo.target_y))
+	var direction = at.direction_to(to)
+	var color: Color = PrototypeShipData.SHOT_COLORS[side]
+	draw_line(at, at - (direction * 26.0), Color(color, 0.35), 7.0)
+	draw_circle(at, 9.0, Color(color, 0.3))
+	_draw_sprite("torpedo", side, at, direction, 1.4, Time.get_ticks_msec() / 1000.0)
+
+
+# Sparks converge on a growing ball of energy at the weapon.
+func _draw_charge(shot: Dictionary) -> void:
+	var t = shot["elapsed"] / shot["charge"]
+	var at = _source_point(shot)
+	var color = _color(shot["source"])
+	for i in range(6):
+		var direction = Vector2.from_angle((TAU * i / 6.0) + (t * 2.0))
+		draw_circle(at + (direction * 24.0 * (1.0 - t)), 2.0, Color(color, 0.4 + (0.6 * t)))
+	draw_circle(at, 13.0 * t, Color(color, 0.35))
+	draw_circle(at, 8.0 * t, color)
+	draw_circle(at, 4.0 * t, Color.WHITE)
+
+
+func _draw_beam(shot: Dictionary) -> void:
+	var elapsed = shot["elapsed"] - shot["charge"]
+	var from = _source_point(shot)
+	var to = _target_point(shot)
+	var length = from.distance_to(to) * minf(elapsed / BEAM_GROW_TIME, 1.0)
+	var alpha = clampf((BEAM_TIME - elapsed) / (BEAM_TIME * 0.5), 0.0, 1.0)
+	var color = _color(shot["source"])
+	var direction = from.direction_to(to)
+
+	draw_line(from, from + (direction * length), Color(color, 0.25 * alpha), 22.0)
+	draw_circle(from, 11.0, Color(color, 0.6 * alpha))
+
+	# The ray art points up: repeat it along the beam rather than stretching it.
+	var art: Dictionary = PrototypeShipData.PROJECTILES["ray"][shot["source"]["side"]]
+	var texture: Texture2D = _texture(art["texture"])
+	var frame_size = Vector2(texture.get_width() / float(art["frames"]), texture.get_height())
+	var frame = int(elapsed * ANIMATION_FPS) % int(art["frames"])
+	draw_set_transform(from, direction.angle() + (PI * 0.5))
+	var drawn = 0.0
+	while drawn < length:
+		var piece = minf(frame_size.y, (length - drawn) / BEAM_SCALE)
+		var piece_px = piece * BEAM_SCALE
+		var region = Rect2(frame * frame_size.x, frame_size.y - piece, frame_size.x, piece)
+		var width = frame_size.x * BEAM_SCALE
+		draw_texture_rect_region(texture, Rect2(-width * 0.5, -drawn - piece_px, width, piece_px), region, Color(1, 1, 1, alpha))
+		drawn += piece_px
+	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_moving_sprite(shot: Dictionary, projectile: String, size: float) -> void:
+	var elapsed = shot["elapsed"] - shot["charge"]
+	var from = _source_point(shot)
+	var to = _target_point(shot)
+	var at = from.lerp(to, clampf(elapsed / shot["travel"], 0.0, 1.0))
+	_draw_sprite(projectile, shot["source"]["side"], at, from.direction_to(to), size, elapsed)
+
+
+# Projectile art points up.
+func _draw_sprite(projectile: String, side: String, at: Vector2, direction: Vector2, size: float, elapsed: float) -> void:
+	var art: Dictionary = PrototypeShipData.PROJECTILES[projectile][side]
+	var texture: Texture2D = _texture(art["texture"])
+	var frame_size = Vector2(texture.get_width() / float(art["frames"]), texture.get_height())
+	var frame = int(elapsed * ANIMATION_FPS) % int(art["frames"])
+	draw_set_transform(at, direction.angle() + (PI * 0.5), Vector2(size, size))
+	draw_texture_rect_region(texture, Rect2(-frame_size * 0.5, frame_size), Rect2(Vector2(frame * frame_size.x, 0), frame_size))
+	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_explosion(explosion: Dictionary) -> void:
+	var ship: Dictionary = explosion["ship"]
+	var texture: Texture2D = _texture(_animation(ship)["destruction_sheet"])
+	var size = float(texture.get_height())
+	draw_set_transform(explosion["at"], PI if ship["side"] == "enemy" else 0.0, PrototypeShipData.SHIP_STATS[ship["type"]]["scale"])
+	draw_texture_rect_region(texture, Rect2(-size * 0.5, -size * 0.5, size, size), Rect2(_explosion_frame(explosion) * size, 0, size, size))
+	draw_set_transform(Vector2.ZERO)
+
+
+func _explosion_frame(explosion: Dictionary) -> int:
+	# The first frames only show the intact ship, so they are skipped.
+	return _animation(explosion["ship"])["destruction_start"] + int(explosion["elapsed"] * EXPLOSION_FPS)
+
+
+func _explosion_frame_count(explosion: Dictionary) -> int:
+	var texture: Texture2D = _texture(_animation(explosion["ship"])["destruction_sheet"])
+	return int(texture.get_width() / float(texture.get_height()))
+
+
+func _travel_time(shot: Dictionary) -> float:
+	match shot["look"]:
+		"beam":
+			return BEAM_GROW_TIME
+		"bullet":
+			return maxf(0.05, _source_point(shot).distance_to(_target_point(shot)) / BULLET_SPEED)
+	return WAVE_TIME
+
+
+func _source_point(shot: Dictionary) -> Vector2:
+	var source: Dictionary = shot["source"]
+	var at = _screen_pos(source)
+	if shot["look"] == "wave":
+		return at + Vector2(signf(_screen_pos(shot["target"]).x - at.x) * 28.0, 0)
+	var forward = 1.0 if (source["side"] == "enemy") != shot["rear"] else -1.0
+	return at + Vector2(_beam_offset(shot), forward * MUZZLE_DISTANCE)
+
+
+func _target_point(shot: Dictionary) -> Vector2:
+	return _screen_pos(shot["target"]) + Vector2(_beam_offset(shot), 0)
+
+
+func _beam_offset(shot: Dictionary) -> float:
+	if shot["look"] != "beam":
+		return 0.0
+	return BEAM_SIDE_OFFSET if shot["source"]["side"] == "player" else -BEAM_SIDE_OFFSET
+
+
+func _screen_pos(ship: Dictionary) -> Vector2:
+	return unit_to_screen.call(ship["shown_pos"])
+
+
+func _color(ship: Dictionary) -> Color:
+	return PrototypeShipData.SHOT_COLORS[ship["side"]]
+
+
+func _animation(ship: Dictionary) -> Dictionary:
+	return PrototypeShipData.SHIP_ANIMATIONS[ship["type"]][ship["side"]]
+
+
+func _texture(path: String) -> Texture2D:
+	if not textures.has(path):
+		textures[path] = load(path)
+	return textures[path]

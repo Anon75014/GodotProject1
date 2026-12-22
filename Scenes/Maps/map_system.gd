@@ -5,9 +5,9 @@ signal selected(system: System)
 
 const ICONS := {
 	System.Type.NOT_ASSIGNED: [null, Vector2.ONE],
-	System.Type.ENNEMY: [preload("res://Assets/ENNEMY.png"), Vector2.ONE],
-	System.Type.NEUTRAL: [preload("res://Assets/NEUTRAL.png"), Vector2.ONE],
-	System.Type.BOSS: [preload("res://Assets/BOSS.png"), Vector2(1.25,1.25)],
+	System.Type.ENNEMY: [preload("res://Assets/Map_icons/ENNEMY.png"), Vector2.ONE],
+	System.Type.NEUTRAL: [preload("res://Assets/Map_icons/NEUTRAL.png"), Vector2.ONE],
+	System.Type.BOSS: [preload("res://Assets/Map_icons/BOSS.png"), Vector2(1.25,1.25)],
 }
 
 @onready var sprite_2d : Sprite2D = $Visuals/Sprite2D

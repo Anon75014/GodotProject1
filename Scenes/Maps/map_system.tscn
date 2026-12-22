@@ -1,7 +1,7 @@
 [gd_scene load_steps=8 format=3 uid="uid://bh4lwwaeuwbid"]
 
 [ext_resource type="Script" uid="uid://dbcqrx6gidchy" path="res://Scenes/Maps/map_system.gd" id="1_brdlo"]
-[ext_resource type="Texture2D" uid="uid://crxgn2caqdw8g" path="res://Assets/ENNEMY.png" id="1_gvuqw"]
+[ext_resource type="Texture2D" uid="uid://crxgn2caqdw8g" path="res://Assets/Map_icons/ENNEMY.png" id="1_gvuqw"]
 
 [sub_resource type="CircleShape2D" id="CircleShape2D_d74h3"]
 radius = 15.0

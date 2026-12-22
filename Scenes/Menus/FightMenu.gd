@@ -5,23 +5,36 @@ extends CanvasLayer
 @onready var play: Button = $"BoxContainer/VBoxContainer/HBoxContainer/PlayButton"
 @onready var back: Button = $"BoxContainer/VBoxContainer/HBoxContainer2/BackButton"
 
+const FIXED_ENEMY_COUNT := 3
+const FIXED_PLAYER_COUNT := 4
+
 # Called when the node enters the scene tree for the first time.
 func _ready():
+	allies.value = FIXED_PLAYER_COUNT
+	allies.editable = false
+	allies.get_line_edit().editable = false
+	allies.get_line_edit().placeholder_text = "Fixed for prototype"
+
+	ennemies.value = FIXED_ENEMY_COUNT
+	ennemies.editable = false
+	ennemies.get_line_edit().editable = false
+	ennemies.get_line_edit().placeholder_text = "Fixed for prototype"
+
 	allies.get_line_edit().grab_focus()
 	
 	allies.get_line_edit().focus_previous = back.get_path()
-	allies.get_line_edit().focus_next = ennemies.get_line_edit().get_path()
+	allies.get_line_edit().focus_next = play.get_path()
 	
 	ennemies.get_line_edit().focus_previous = allies.get_line_edit().get_path()
 	ennemies.get_line_edit().focus_next = play.get_path()
 	
-	play.focus_previous = ennemies.get_line_edit().get_path()
+	play.focus_previous = allies.get_line_edit().get_path()
 	back.focus_next = allies.get_line_edit().get_path()
 
 
 func _on_play_button_pressed():
-	var alliesVal = allies.value
-	var ennemiesVal = ennemies.value
+	var alliesVal = FIXED_PLAYER_COUNT
+	var ennemiesVal = FIXED_ENEMY_COUNT
 	print("alliesVal : ", alliesVal, " -- ennemiesVal : ", ennemiesVal)
 	
 	#Globals.simulationAllies = alliesVal

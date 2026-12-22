@@ -1,122 +1,250 @@
-# Prototype 1: three ships
+# Prototype 1
 
-This is the only thing to build now. `DESIGN.md` is background.
+What we want to build and the rules it follows. Progress lives in `STATUS.md`; the long-term vision lives in `DESIGN.md`.
 
-## Goal
+If the files disagree, this one wins for the prototype.
 
-Find out whether arranging ships that fly straight is fun, using a sniper / tank / crosser triangle.
+## Two goals
+
+### 1. A playable demo
+
+A player opens the game, sees an enemy fleet, arranges their own and watches the two clash.
 
 **It succeeds if** the player loses, understands why, and wants to move one ship and try again.
 
-## Instructions for the coding agent
+### 2. Ships and weapons that can be balanced by simulation
 
-- Look at the existing Godot project first. Ships already move, fire, take damage and die. Reuse what fits, and check the Godot version before writing code.
-- Build only what is listed here. If a rule is missing or unclear, ask.
-- Keep combat logic separate from visuals. Visuals display the result and never decide it.
-- Keep all ship stats in one easily edited place.
-- Work in the order given under "Build order" and stop after each step so it can be tested.
+The same combat code can run thousands of battles without graphics, so ship and weapon numbers are tuned with evidence and not only by feel.
 
-## Platform: phone first
+**It succeeds if** changing one number and rerunning the simulation shows what became too strong, too weak or unsolvable.
 
-The target is a phone, for short sessions such as train rides. Development and testing can happen on PC.
+## Principles
 
-- Portrait layout. The whole battlefield fits on screen without scrolling.
-- Everything works with tap and drag only. No required hover, right-click or keyboard.
-- Ships, grid cells and buttons are large enough for a finger.
-- No internet connection needed.
-
-## Out of scope
-
-Map, XP, scrap, shops, repairs, upgrades, active weapons, escaped enemies returning, rear armor, drones, shields, missiles, any other ship, final art, sound.
-
-## Ships
-
-| | Railgun | Bulwark | Broadsider |
-|---|---|---|---|
-| Shape | Triangle | Square | Long rectangle |
-| HP | 70 | 260 | 110 |
-| Speed (px/s) | 35 | 40 | 50 |
-| Weapon | Forward gun | Forward gun | Side volley |
-| Damage | 45 | 12 | 130 |
-| Reload | 3 s | 1 s | Once per enemy passed |
-| Range (px) | 650 | 220 | Neighboring columns |
-| Damage taken from forward guns | 100% | 35% | 100% |
-
-These are starting values, meant to be tuned.
-
-## Field
-
-- 5 columns (1 to 5, left to right) and 2 rows per side. Row 1 is the front.
-- The front rows start 1000 px apart. Row 2 starts 110 px behind row 1.
-- Column width is only visual. Combat uses column numbers.
-- The player moves up, the enemy moves down.
-- A ship leaves the field when it reaches the opposing side's row 1 starting line.
-
-## Combat rules
-
-1. Ships move straight at constant speed and never collide or block movement.
-2. **Forward guns** target the nearest enemy ahead, in the same column or one column either side, within range. "Nearest" and range use vertical distance only. On a tie, pick the leftmost column.
-3. Forward guns hit instantly. The first shot fires as soon as a target is in range.
-4. **Side volleys** trigger when an enemy in a neighboring column (exactly one column away) is within 20 px vertically. Each Broadsider hits each enemy at most once. There is no reload, so it can hit several enemies at the same moment.
-5. Side volleys ignore the Bulwark's frontal armor. They never hit an enemy in the same column.
-6. A ship at 0 HP or less is destroyed.
-7. Combat ends when every ship is destroyed or has left the field.
-
-### Determinism
-
-- Use a fixed time step of 1/60 s.
-- In each step: move every ship, then choose all targets and shots, then apply all damage together. Identical ships that fire at the same moment must be able to destroy each other.
-- No randomness. The same formations always give the same result.
+- **Placement is the game.** Ships fly straight and fight automatically.
+- **Something is always happening.** Shots start within the first seconds and hits feel strong.
+- **Counters are visible.** Railguns beat Torpedo ships, Torpedo ships beat Bulwarks, Bulwarks beat Railguns, for reasons the player can see.
+- **No luck in combat.** The same formations always give the same result.
+- **One set of rules.** The demo and the simulation run the same combat code. Never write a second version for testing.
+- **Combat never depends on visuals.** Visuals display the result; they never decide it.
+- **Ships and weapons are data.** Changing a stat, or adding a ship that uses an existing weapon type, needs no change to combat code.
+- **Phone first.** Portrait, tap and drag only, large targets, no internet needed. Development can happen on PC.
 
 ## Player flow
 
-1. The enemy formation is visible.
-2. The player places 4 ships of any type on the grid, freely.
+1. The player chooses one of the four enemy fleets and sees its formation.
+2. They place up to 4 ships of any type by dragging them from the ship tray onto their side of the field. Dragging a ship off the field removes it. Starting with fewer ships is allowed.
 3. Start runs the battle.
-4. A result screen shows enemies destroyed, enemies escaped and HP left.
-5. **Retry** restores the same formation instantly, ready to edit.
+4. The result shows enemies destroyed, enemies escaped and HP left.
+5. **Retry** restores the exact same formation, ready to edit.
 
-Show an HP bar on each ship and a simple line for each shot. Side volleys should look clearly different.
+## Ships
 
-## Reference fights
+This table is the target once steps 1 to 4 of `STATUS.md` are done. All numbers are starting values, meant to be tuned.
 
-Notation: `R` Railgun, `B` Bulwark, `S` Broadsider, then column, then row. `B31` is a Bulwark in column 3, row 1. Results are HP left, rounded; 0 means destroyed. They come from a small simulation of the rules above. Allow small differences, but the outcome should match.
-
-| Player | Enemy | Player HP left | Enemy HP left |
+| | Railgun | Torpedo ship | Bulwark |
 |---|---|---|---|
-| R31 | S41 | 70 | 0 |
-| S31 | B41 | 74 | 130 |
-| S31 | B31 | 74 | 260 |
-| B31 | R31 | 213 | 34 |
-| S21 S41 | B31 | 74, 110 | 0 |
-| S21 S31 | R21 R41 | 0, 0 | 70, 70 |
-| B31 S32 | R21 R41 | 166, 110 | 0, 0 |
-| S31 | S41 | 0 | 0 |
+| In one sentence | Shoots hard, from far away | Launches slow torpedoes that explode and ignore armor | Shrugs off frontal fire and hits everything it passes close to |
+| Beats | Torpedo ship | Bulwark | Railgun |
+| HP | 70 | 45 | 200 |
+| Speed (units/s) | 70 | 90 | 80 |
+| Front weapon | Railgun | Torpedo | Light gun |
+| Damage | 45 | 100, plus 40 around the target | 5 |
+| Reload | 1.5 s | 1.5 s | 1 s |
+| Range (units) | 650 | 500 | 900 |
+| Ignores frontal armor | No | Yes | No |
+| Second weapon | None | None | Crossing volley: 80 damage, once per enemy passed, ignores armor |
+| Rear gun | Yes | Yes | Yes |
+| Damage taken from the front | 100% | 100% | 50% |
+
+**Rear gun**, the same for all three ships: range 250, damage 10, reload 1 s. It ignores frontal armor because it hits from behind.
+
+**Sideways reach** is 150 units for every weapon.
+
+### What changes at each step
+
+| Step | Change from the current build |
+|---|---|
+| 1. Pace | Speeds 35 / 45 / 40 become 70 / 90 / 80. Railgun and Torpedo reloads go from 3 s to 1.5 s. |
+| 2. Bulwark | Gains the light front gun. Its volley also hits enemies in its own lane. |
+| 3. Rear guns | All ships gain the rear gun. |
+| 4. Torpedoes | Range 300 becomes 500. Torpedoes take time to arrive and explode. Torpedo ship HP goes from 90 to 45. |
+| 5. Placement | Free positions replace columns and rows. No stat changes. |
+| 6. Feedback | HP arc and damage numbers. Display only. |
+
+**Why 45 HP in step 4:** with 90 HP and a range of 500, a Torpedo ship launches before the Railgun's second shot, and both die. At 45 HP, one Railgun shot kills it before it is in range.
+
+## Field
+
+- The field is 750 units wide. The two front lines start **1000 units** apart. This distance stays, so that large battles have room.
+- The player moves up, the enemy moves down.
+- A ship leaves the field when it reaches the opposing side's front line.
+
+Units are simulation distances, not screen pixels. Combat always uses units. The display converts them to pixels with **one scale factor** for the whole field, during both setup and battle. Changing the screen size must never change the result of a fight.
+
+Two ships starting on the front lines meet after roughly 5.5 to 7 seconds. Two facing Railguns first fire after about 2.5 s; a front-line Bulwark facing an enemy fires after less than 1 s.
+
+### Placement
+
+**Until step 5**, ships use the existing grid: 5 columns centered at 75, 225, 375, 525 and 675 units from the left. The player has 3 rows and the enemy 2, each 110 units behind the previous one. Row 1 is on the front line.
+
+**From step 5**, there is no visible grid:
+
+- A ship can be dropped anywhere in the player's zone: the full width of the field, from the front line to 220 units behind it.
+- Positions snap to invisible steps of 25 units.
+- Ship centers must stay at least 100 units apart. An invalid position is shown while dragging, and dropping there returns the ship to where it came from.
+- Ship centers must stay at least 50 units from the side edges.
+- While a ship is dragged or selected, its attack range appears at low opacity: a strip as wide as its sideways reach and as long as its range, in front and behind.
+- Enemies in the strip the ship will sweep while flying are highlighted.
+- Enemy fleets keep their current positions, written as coordinates.
+
+## Combat rules
+
+"Lane" means an enemy whose horizontal distance, center to center, is within the weapon's sideways reach. On the grid, 150 units is the same column plus one column either side.
+
+1. Ships move straight at constant speed and never collide or block movement.
+2. **Front weapons** target the nearest enemy ahead, in the lane and within range. "Nearest" and range use vertical distance only. An enemy exactly level counts as ahead. On a tie, pick the leftmost enemy.
+3. **Rear guns** follow the same rule for enemies behind. Front and rear weapons reload separately and can fire at the same time.
+4. The first shot fires as soon as a target is in range.
+5. The Railgun, light gun and rear gun hit instantly in the simulation.
+6. **Torpedoes** (from step 4) travel at 400 units/s and follow their target. If the target is gone, the torpedo explodes at its last position. A torpedo already launched still explodes if its ship dies.
+7. **A torpedo explosion** deals 100 to its target and 40 to every other enemy within 120 units of it. It ignores armor and never hurts allies.
+8. Frontal armor reduces damage from front weapons, except those that ignore it.
+9. **The crossing volley** triggers when an enemy in the lane is within 20 units vertically. From step 2, this includes enemies straight ahead. Each Bulwark hits each enemy at most once, and can hit several at the same moment.
+10. A ship at 0 HP or less is destroyed.
+11. Combat ends when every ship is destroyed or has left the field. It may end early only if no ship can fire again, including rear guns, and no torpedo is in flight.
+
+Each step lasts 1/60 s: move every ship and torpedo, then choose all targets, shots and explosions, then apply all damage together.
+
+## Screen layout
+
+Designed for 540 x 1200 in portrait. Heights are a guide.
+
+| Area | Height |
+|---|---|
+| Top bar: fleet name and menu | 50 px |
+| Battlefield | 980 px |
+| Ship tray and Start button | 170 px |
+
+- The whole field fits at a scale of about 0.68 pixels per unit.
+- There is no separate inventory and no unusable area.
+- Labels never overlap the battlefield.
+
+## Visuals
+
+**Ships** (Void packs by Foozle)
+
+| Ship | Player: Kla'ed | Enemy: Nautolan |
+|---|---|---|
+| Railgun | Battlecruiser | Battlecruiser |
+| Torpedo ship | Torpedo Ship | Torpedo Ship |
+| Bulwark | Dreadnought | Dreadnought |
+
+- Player Railgun sprite: `Assets\Kla'ed\Base\PNGs\Kla'ed - Battlecruiser - Base.png`
+- Ships are about 100 units wide, matching the minimum spacing. Use whole-number scaling where possible and nearest-neighbor filtering.
+
+**Weapons**
+
+| Weapon | Display |
+|---|---|
+| Railgun | `Assets\Kla'ed\Projectiles\PNGs\Kla'ed - Ray.png`, stretched from ship to target for about 0.2 s |
+| Light gun | Small, quick shots, clearly weaker than a Railgun |
+| Rear gun | Small, short shots leaving from the back of the ship |
+| Torpedo | A visible torpedo that travels at its real combat speed, then an explosion as wide as its damage area |
+| Crossing volley | A burst around the Bulwark: both sides and downwards |
+
+Instant weapons may land slightly late on screen; HP and explosions update when the shot appears to land. This delay is display only. Torpedo travel is part of combat, so it needs no extra delay.
+
+**HP arc** (step 6)
+
+- HP is a curved bar behind the ship: below the player's ships, above the enemy's.
+- It is hidden at full HP, appears at the first damage and stays visible. A ship that starts a fight damaged shows it from the start.
+- During setup, selecting a ship shows its HP. Nothing depends on hovering, because phones have no hover.
+
+**Damage numbers** (step 6)
+
+- A number floats up from the ship and fades each time damage lands. It shows the damage after armor, rounded.
+- Bigger hits get bigger numbers: tiny for the light gun, large for torpedoes.
+- Simultaneous hits on one ship are offset so that they stay readable.
 
 ## Enemy fleets
 
-The last column is the share of all possible 4-ship formations that destroy every enemy.
+Notation: `R` Railgun, `T` Torpedo ship, `B` Bulwark, then column, then row. `B31` is a Bulwark in column 3, row 1. After step 5 the notation still refers to the old grid positions listed under Placement.
 
-| Fleet | Formation | Example solution | Full clears |
-|---|---|---|---|
-| Snipers | R11 R31 R51 | B11 R21 B41 R51 | about 11% |
-| Tanks | B21 B41 | B31 S12 S32 S52 | about 2% |
-| Mixed | B31 S32 R41 | S41 R51 S22 R52 | about 1% |
+| Fleet | Formation | Example solution |
+|---|---|---|
+| Snipers | R11 R31 R51 R32 | B21 R31 R41 B51 |
+| Wall | B21 B31 B41 | R11 T21 T31 T51 |
+| Torpedoes | T11 T31 T51 B32 | R11 T21 R31 R51 |
+| Mixed | B31 T32 R41 | B31 T22 T32 T23 |
+
+The example solutions destroy every enemy at each of steps 1 to 5, sometimes losing a ship.
 
 Letting an enemy escape is a partial success, not a defeat.
 
-## Build order
+## Simulation
 
-1. The three ships and their stats
-2. Combat rules, checked against the reference fights
-3. Placement, Start, result and Retry
-4. The three enemy fleets
-5. Tuning by playing
+Runs in Godot without graphics, using the same combat code and ship data as the demo.
 
-## Questions to answer by playing
+### Check the rules
 
-- Can you tell why you lost?
-- Do you find clearly different solutions to the same fleet?
-- Is any ship always, or never, worth taking?
-- Is the crossing the most exciting moment?
-- Is a battle of about 25 to 30 seconds too slow?
+These fights are automated tests. Each cell shows player HP left / enemy HP left, in the order the ships are listed. HP is rounded; 0 means destroyed. Allow small differences, but the outcome must match. **Bold** marks a result that changes on purpose at that step.
+
+| Player | Enemy | Step 1: pace | Step 2: Bulwark | Step 3: rear guns | Step 4: torpedoes |
+|---|---|---|---|---|---|
+| R31 | T31 | 70 / 0 | 70 / 0 | 70 / 0 | 70 / 0 |
+| T31 | B31 | 90 / 0 | **60 / 0** | 60 / 0 | **20 / 0** |
+| T31 | B41 | 90 / 0 | **60 / 0** | 60 / 0 | **20 / 0** |
+| B31 | R41 | 133 / 0 | 133 / 0 | 133 / 0 | 133 / 0 |
+| B31 | R31 | 133 / 70 | **133 / 0** | 133 / 0 | 133 / 0 |
+| B31 | B41 | 120 / 120 | **105 / 105** | **85 / 85** | 85 / 85 |
+| B31 | B31 | 200 / 200 | **105 / 105** | **85 / 85** | 85 / 85 |
+| R31 | R31 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| B31 T32 | R21 R41 | 88, 90 / 0, 0 | 88, 90 / 0, 0 | 88, 90 / 0, 0 | **88, 45 / 0, 0** |
+| T21 T31 | R21 R41 | 0, 0 / 70, 70 | 0, 0 / 70, 70 | 0, 0 / 70, 70 | 0, 0 / 70, 70 |
+| T21 T31 | R31 | 0, 90 / 0 | 0, 90 / 0 | 0, 90 / 0 | **0, 0 / 0** |
+
+- **Step 1 changes no result.** Doubling every speed and halving every reload plays the same fight twice as fast. Any difference is a bug.
+- **Step 5 changes no result** when ships stand at the old grid positions. Any difference is a bug.
+- Step 6 is display only.
+
+### Measure the balance
+
+Run player formations against each enemy fleet and save the results to a CSV file. Test every formation when it is fast enough, otherwise a fixed sample so that runs can be compared. From step 5, keep the old grid formations as the comparison set and add a fixed sample of free positions.
+
+For each fleet, report:
+
+- the share of formations that destroy every enemy
+- which ship combinations manage it
+- how often each ship type appears in winning formations
+- average HP left
+
+### Balance targets
+
+First guesses, to be adjusted after playing:
+
+- Each fleet can be beaten by at least three different ship combinations.
+- Every ship type appears in some winning formations, and none is needed against every fleet.
+- Almost no formation beats every fleet.
+- The triangle holds: each ship beats the one it should.
+
+Simulation finds broken numbers. It does not tell us whether a fight is fun or readable; only playing does.
+
+## To test later
+
+Not part of the current steps. Ask before building.
+
+- **Wider Railgun reach**, for example 225 units. Since step 2, a Bulwark also kills a Railgun straight ahead. A wider reach would let a well-placed Railgun hit a Bulwark while staying out of its volley.
+- **Large battles**, up to about 10 ships per side, with new enemy fleets.
+
+## Out of scope
+
+XP, scrap, shops, recruitment between battles, reserve ships, repairs, upgrades (including ships that explode when destroyed), active weapons, returning enemies, separate rear armor values, drones, shields, further ship types, final art and sound. The existing map can stay as a way into a battle but gets no new features.
+
+New ship types come after these three are balanced and fun.
+
+## Instructions for the coding agent
+
+- Read this file and `STATUS.md` before starting.
+- Build only what is listed here. If a rule is missing or unclear, ask.
+- Work on one item from the "Next" list in `STATUS.md` at a time, then stop so it can be tested.
+- Update `STATUS.md` after each step. Do not change this file without approval.

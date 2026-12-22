@@ -1,16 +1,9 @@
-[gd_scene load_steps=6 format=3 uid="uid://4oviabx61rob"]
+[gd_scene load_steps=5 format=3 uid="uid://4oviabx61rob"]
 
-[ext_resource type="Texture2D" uid="uid://cr3o8kaokil14" path="res://Assets/Panel Empty Green.png" id="1_7j6av"]
+[ext_resource type="Texture2D" uid="uid://cr3o8kaokil14" path="res://Assets/Menu_icons/Panel Empty Green.png" id="1_7j6av"]
 [ext_resource type="Script" uid="uid://ctpbuecq25eid" path="res://Scenes/Menus/FightMenu.gd" id="1_r3mvb"]
-
-[sub_resource type="CompressedTexture2D" id="CompressedTexture2D_apjx2"]
-load_path = "res://.godot/imported/Starfield_background.png-ca1ab1065d46aafb518bb93653d1a5c7.ctex"
-
-[sub_resource type="CompressedTexture2D" id="CompressedTexture2D_goe0n"]
-load_path = "res://.godot/imported/Main Ship - Base - Full health.png-aff979680011f7c014b0820ae78429ac.ctex"
-
-[sub_resource type="CanvasTexture" id="CanvasTexture_w0kl7"]
-diffuse_texture = SubResource("CompressedTexture2D_goe0n")
+[ext_resource type="Texture2D" path="res://Assets/Background/Starfield_background.png" id="2_background"]
+[ext_resource type="Texture2D" path="res://Assets/Ships/Railgun.png" id="3_ship"]
 
 [node name="FightMenu" type="CanvasLayer"]
 script = ExtResource("1_r3mvb")
@@ -23,7 +16,7 @@ offset_top = -188.0
 offset_bottom = 188.0
 grow_horizontal = 2
 grow_vertical = 2
-texture = SubResource("CompressedTexture2D_apjx2")
+texture = ExtResource("2_background")
 
 [node name="ShipTextureRect" type="TextureRect" parent="TextureRect"]
 layout_mode = 1
@@ -39,7 +32,7 @@ offset_bottom = 124.0
 grow_horizontal = 2
 grow_vertical = 2
 rotation = 2.41519
-texture = SubResource("CanvasTexture_w0kl7")
+texture = ExtResource("3_ship")
 
 [node name="ShipTextureRect2" type="TextureRect" parent="TextureRect"]
 layout_mode = 1
@@ -55,7 +48,7 @@ offset_bottom = 321.0
 grow_horizontal = 2
 grow_vertical = 2
 rotation = 4.0159
-texture = SubResource("CanvasTexture_w0kl7")
+texture = ExtResource("3_ship")
 
 [node name="Label" type="Label" parent="."]
 offset_left = 331.0
