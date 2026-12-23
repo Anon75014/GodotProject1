@@ -31,7 +31,7 @@ The same combat code can run thousands of battles without graphics, so ship and 
 
 ## Player flow
 
-1. The player chooses one of the four enemy fleets and sees its formation.
+1. The player chooses one of the eight enemy fleets and sees its formation.
 2. They place up to 4 ships of any type by dragging them from the ship tray onto their side of the field. Dragging a ship off the field removes it. Starting with fewer ships is allowed.
 3. Start runs the battle.
 4. The result shows enemies destroyed, enemies escaped and HP left.
@@ -177,16 +177,22 @@ Instant weapons may land slightly late on screen; HP and explosions update when 
 
 ## Enemy fleets
 
-Notation: `R` Railgun, `T` Torpedo ship, `B` Bulwark, then column, then row. `B31` is a Bulwark in column 3, row 1. After step 5 the notation still refers to the old grid positions listed under Placement.
+Notation: `R` Railgun, `T` Torpedo ship, `B` Bulwark, then units from the left and units behind the front line. `B225:50` is a Bulwark 225 units from the left, 50 behind.
+
+Bulwarks are always in front. The first three fleets have one ship type, to check that going all in is never too strong.
 
 | Fleet | Formation | Example solution |
 |---|---|---|
-| Snipers | R11 R31 R51 R32 | B21 R31 R41 B51 |
-| Wall | B21 B31 B41 | R11 T21 T31 T51 |
-| Torpedoes | T11 T31 T51 B32 | R11 T21 R31 R51 |
-| Mixed | B31 T32 R41 | B31 T22 T32 T23 |
+| 4 Railguns | R75:0 R375:0 R675:0 R375:110 | B150:0 B350:0 B550:0 R350:100 |
+| 4 Torpedo ships | T150:0 T300:0 T450:0 T600:0 | B100:25 B200:25 R450:150 R700:150 |
+| 4 Bulwarks | B150:0 B300:0 B450:0 B600:0 | T225:0 T375:0 T525:0 T675:0 |
+| 2 Bulwarks + 2 Railguns behind | B225:0 B525:0 R225:110 R525:110 | B175:25 B575:25 T200:125 T450:125 |
+| 2 Bulwarks + 2 Torpedo ships behind | B225:0 B525:0 T225:110 T525:110 | B625:25 T100:125 T400:125 T700:125 |
+| 1 Bulwark + 3 Railguns behind | B375:0 R225:110 R375:110 R525:110 | B75:0 B375:0 B675:0 T425:100 |
+| 2 Torpedo ships + 2 Railguns behind | T300:0 T450:0 R150:110 R600:110 | B175:50 B575:50 R150:150 R400:150 |
+| 2 Bulwarks + 1 Railgun + 1 Torpedo ship behind | B225:0 B525:0 R300:110 T450:110 | B150:25 B300:25 R50:175 T450:175 |
 
-The example solutions destroy every enemy at each of steps 1 to 5 and with weapon shapes, sometimes losing a ship.
+The example solutions destroy every enemy, sometimes losing a ship.
 
 Letting an enemy escape is a partial success, not a defeat.
 
@@ -195,6 +201,8 @@ Letting an enemy escape is a partial success, not a defeat.
 Runs in Godot without graphics, using the same combat code and ship data as the demo.
 
 ### Check the rules
+
+Ships are written as column and row of the former grid: `B31` is a Bulwark in column 3, row 1.
 
 These fights are automated tests. Each cell shows player HP left / enemy HP left, in the order the ships are listed. HP is rounded; 0 means destroyed. Allow small differences, but the outcome must match. **Bold** marks a result that changes on purpose at that step.
 
@@ -219,7 +227,13 @@ These fights are automated tests. Each cell shows player HP left / enemy HP left
 
 ### Measure the balance
 
-Run player formations against each enemy fleet and save the results to a CSV file. Test every formation when it is fast enough, otherwise a fixed sample so that runs can be compared. From step 5, keep the old grid formations as the comparison set and add a fixed sample of free positions.
+Run player formations against each enemy fleet and save the results to a CSV file. The formations are ones a player is likely to try, not purely random ones:
+
+- All 15 ship combinations are tested equally often.
+- Bulwarks are in front and the others 100 to 150 units behind. Without Bulwarks, Torpedo ships are in front of Railguns.
+- Rows are evenly spaced, with varying width and side position. Fleets of one ship type may keep one or two ships behind.
+- The enemy fleets are included as player formations.
+- The sample is always the same, so that runs can be compared.
 
 For each fleet, report:
 

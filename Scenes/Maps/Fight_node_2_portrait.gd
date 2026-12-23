@@ -51,7 +51,7 @@ var tray_rect: Rect2
 var unit_to_px := 1.0
 var unit_origin_px := Vector2.ZERO
 
-var selected_fleet_name := "Snipers"
+var selected_fleet_name: String = PrototypeShipData.FLEET_ORDER[0]
 var enemy_roster: Array = []
 
 var next_loadout_id := 1
@@ -150,7 +150,7 @@ func _build_ui() -> void:
 
 	fleet_select = OptionButton.new()
 	fleet_select.position = top_bar_rect.position + Vector2(UI_MARGIN, 3.0)
-	fleet_select.size = Vector2(300.0, TOP_BAR_HEIGHT - 6.0)
+	fleet_select.size = Vector2(400.0, TOP_BAR_HEIGHT - 6.0)
 	for fleet_name in PrototypeShipData.FLEET_ORDER:
 		fleet_select.add_item("Enemy: %s" % fleet_name)
 	fleet_select.get_popup().add_theme_font_size_override("font_size", 20)
@@ -306,7 +306,7 @@ func _on_fleet_selected(fleet_name: String) -> void:
 
 
 func _set_enemy_fleet(fleet_name: String) -> void:
-	enemy_roster = PrototypeShipData.ENEMY_FLEETS.get(fleet_name, PrototypeShipData.ENEMY_FLEETS["Snipers"]).duplicate(true)
+	enemy_roster = PrototypeShipData.ENEMY_FLEETS[fleet_name].duplicate(true)
 	_refresh_enemy_preview()
 
 
@@ -388,7 +388,7 @@ func _restore_setup_snapshot(snapshot: Dictionary) -> void:
 	loadout_ships.clear()
 	next_loadout_id = 1
 
-	selected_fleet_name = snapshot.get("fleet", "Snipers")
+	selected_fleet_name = snapshot["fleet"]
 	_set_enemy_fleet(selected_fleet_name)
 
 	for ship_data in snapshot.get("ships", []):

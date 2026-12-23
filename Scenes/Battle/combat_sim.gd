@@ -13,7 +13,7 @@ const FIELD_WIDTH := 750.0
 const FRONT_DISTANCE := 1000.0
 # run_to_end() gives up after this long, in case a ship is given no speed.
 const MAX_BATTLE_TIME := 300.0
-# The former grid, still used to write formations in tests and simulations.
+# The former grid, still used as a short way to write positions in tests.
 const GRID_COLUMN_GAP := 150.0
 const GRID_ROW_GAP := 110.0
 
@@ -96,9 +96,12 @@ var explosions: Array[Explosion] = []
 var _rear_reach := 0.0
 
 
-# Place of a cell of the former grid, for add_ship().
-static func grid_place(column: int, row: int) -> Vector2:
-	return Vector2((column - 0.5) * GRID_COLUMN_GAP, (row - 1) * GRID_ROW_GAP)
+# "31" is column 3, row 1 of the former grid. "225:50" is 225 units from the left, 50 behind the front line.
+static func read_place(text: String) -> Vector2:
+	if text.contains(":"):
+		var numbers := text.split(":")
+		return Vector2(float(numbers[0]), float(numbers[1]))
+	return Vector2((int(text[0]) - 0.5) * GRID_COLUMN_GAP, (int(text[1]) - 1) * GRID_ROW_GAP)
 
 
 static func start_y(is_player: bool, behind: float) -> float:

@@ -130,32 +130,59 @@ const SHOT_COLORS := {
 	"enemy": Color(0.95, 1.0, 0.35)
 }
 
+# Fleets are named after their ships. Names must not contain commas: they are saved in CSV files.
 # place: units from the left edge, then units behind the fleet's own front line.
 const ENEMY_FLEETS := {
-	"Snipers": [
+	"4 Railguns": [
 		{"type": "Railgun", "place": Vector2(75, 0)},
 		{"type": "Railgun", "place": Vector2(375, 0)},
 		{"type": "Railgun", "place": Vector2(675, 0)},
 		{"type": "Railgun", "place": Vector2(375, 110)}
 	],
-	"Wall": [
+	"4 Torpedo ships": [
+		{"type": "Torpedo", "place": Vector2(150, 0)},
+		{"type": "Torpedo", "place": Vector2(300, 0)},
+		{"type": "Torpedo", "place": Vector2(450, 0)},
+		{"type": "Torpedo", "place": Vector2(600, 0)}
+	],
+	"4 Bulwarks": [
+		{"type": "Bulwark", "place": Vector2(150, 0)},
+		{"type": "Bulwark", "place": Vector2(300, 0)},
+		{"type": "Bulwark", "place": Vector2(450, 0)},
+		{"type": "Bulwark", "place": Vector2(600, 0)}
+	],
+	"2 Bulwarks + 2 Railguns behind": [
 		{"type": "Bulwark", "place": Vector2(225, 0)},
-		{"type": "Bulwark", "place": Vector2(375, 0)},
-		{"type": "Bulwark", "place": Vector2(525, 0)}
+		{"type": "Bulwark", "place": Vector2(525, 0)},
+		{"type": "Railgun", "place": Vector2(225, 110)},
+		{"type": "Railgun", "place": Vector2(525, 110)}
 	],
-	"Torpedoes": [
-		{"type": "Torpedo", "place": Vector2(75, 0)},
-		{"type": "Torpedo", "place": Vector2(375, 0)},
-		{"type": "Torpedo", "place": Vector2(675, 0)},
-		{"type": "Bulwark", "place": Vector2(375, 110)}
+	"2 Bulwarks + 2 Torpedo ships behind": [
+		{"type": "Bulwark", "place": Vector2(225, 0)},
+		{"type": "Bulwark", "place": Vector2(525, 0)},
+		{"type": "Torpedo", "place": Vector2(225, 110)},
+		{"type": "Torpedo", "place": Vector2(525, 110)}
 	],
-	"Mixed": [
+	"1 Bulwark + 3 Railguns behind": [
 		{"type": "Bulwark", "place": Vector2(375, 0)},
-		{"type": "Torpedo", "place": Vector2(375, 110)},
-		{"type": "Railgun", "place": Vector2(525, 0)}
+		{"type": "Railgun", "place": Vector2(225, 110)},
+		{"type": "Railgun", "place": Vector2(375, 110)},
+		{"type": "Railgun", "place": Vector2(525, 110)}
+	],
+	"2 Torpedo ships + 2 Railguns behind": [
+		{"type": "Torpedo", "place": Vector2(300, 0)},
+		{"type": "Torpedo", "place": Vector2(450, 0)},
+		{"type": "Railgun", "place": Vector2(150, 110)},
+		{"type": "Railgun", "place": Vector2(600, 110)}
+	],
+	"2 Bulwarks + 1 Railgun + 1 Torpedo ship behind": [
+		{"type": "Bulwark", "place": Vector2(225, 0)},
+		{"type": "Bulwark", "place": Vector2(525, 0)},
+		{"type": "Railgun", "place": Vector2(300, 110)},
+		{"type": "Torpedo", "place": Vector2(450, 110)}
 	]
 }
 
-const FLEET_ORDER := ["Snipers", "Wall", "Torpedoes", "Mixed"]
+const FLEET_ORDER := ["4 Railguns", "4 Torpedo ships", "4 Bulwarks", "2 Bulwarks + 2 Railguns behind", "2 Bulwarks + 2 Torpedo ships behind", "1 Bulwark + 3 Railguns behind", "2 Torpedo ships + 2 Railguns behind", "2 Bulwarks + 1 Railgun + 1 Torpedo ship behind"]
 
 const SHIP_TYPE_ORDER := ["Railgun", "Torpedo", "Bulwark"]

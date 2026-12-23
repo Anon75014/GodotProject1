@@ -34,10 +34,14 @@ const PACES := [0.75, 1.0, 1.25]
 
 # Example solutions: each must destroy every enemy of its fleet.
 const SOLUTIONS := {
-	"Snipers": "B21 R31 R41 B51",
-	"Wall": "R11 T21 T31 T51",
-	"Torpedoes": "R11 T21 R31 R51",
-	"Mixed": "B31 T22 T32 T23"
+	"4 Railguns": "B150:0 B350:0 B550:0 R350:100",
+	"4 Torpedo ships": "B100:25 B200:25 R450:150 R700:150",
+	"4 Bulwarks": "T225:0 T375:0 T525:0 T675:0",
+	"2 Bulwarks + 2 Railguns behind": "B175:25 B575:25 T200:125 T450:125",
+	"2 Bulwarks + 2 Torpedo ships behind": "B625:25 T100:125 T400:125 T700:125",
+	"1 Bulwark + 3 Railguns behind": "B75:0 B375:0 B675:0 T425:100",
+	"2 Torpedo ships + 2 Railguns behind": "B175:50 B575:50 R150:150 R400:150",
+	"2 Bulwarks + 1 Railgun + 1 Torpedo ship behind": "B150:25 B300:25 R50:175 T450:175"
 }
 
 var failures := 0
@@ -99,7 +103,7 @@ func _test_fast_run() -> void:
 			var place = Placement.snap(Vector2(randf() * CombatSim.FIELD_WIDTH, randf() * Placement.ZONE_DEPTH))
 			for sim in [fast, stepped]:
 				sim.add_ship(true, type, place)
-		for e in PrototypeShipData.ENEMY_FLEETS[PrototypeShipData.FLEET_ORDER[i % 4]]:
+		for e in PrototypeShipData.ENEMY_FLEETS[PrototypeShipData.FLEET_ORDER[i % PrototypeShipData.FLEET_ORDER.size()]]:
 			for sim in [fast, stepped]:
 				sim.add_ship(false, e["type"], e["place"])
 
@@ -116,7 +120,7 @@ func _test_fast_run() -> void:
 
 func _add_ships(sim: CombatSim, is_player: bool, formation: String) -> void:
 	for code in formation.split(" "):
-		sim.add_ship(is_player, TYPES[code[0]], CombatSim.grid_place(int(code[1]), int(code[2])))
+		sim.add_ship(is_player, TYPES[code[0]], CombatSim.read_place(code.substr(1)))
 
 
 func _report(passed: bool, title: String, details: String) -> void:

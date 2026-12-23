@@ -15,7 +15,7 @@ The first version of the prototype is built and playable. After the first playte
 | First combat rules | Done: all 9 original reference fights and 4 example solutions pass |
 | Placement, Start, result, limit of 4 ships | Done |
 | Retry | Done: restores exact setup snapshot |
-| Four enemy fleets | Done: selectable in Combat Test |
+| Enemy fleets | Done: eight, selectable in Combat Test |
 | Headless simulation | Done: `Simulations/run_simulation.gd` saves a CSV, `Simulations/analysis.ipynb` plots it |
 | Faster pace | Done (step 1), pace 1 confirmed |
 | Bulwark front gun and own-lane volley | Done (step 2), to be playtested |
@@ -38,7 +38,7 @@ The first version of the prototype is built and playable. After the first playte
 - An invalid position turns the ship and its range red. Dropping there, or in the middle of the field, returns the ship to where it came from. Dropping it on the tray or the top bar removes it.
 - Dragging or tapping a ship shows its attack range and circles the enemies it will sweep past. Tapping elsewhere hides it.
 - The enemy formation is visible.
-- Enemy fleet can be selected (Snipers, Wall, Torpedoes, Mixed).
+- One of eight enemy fleets can be selected. Each is named after its ships.
 
 **Battle**
 - Combat rules live in `Scenes/Battle/combat_sim.gd`, with no nodes or graphics. The game only displays what it reports.
@@ -63,7 +63,7 @@ The first version of the prototype is built and playable. After the first playte
 
 ## Known problems
 
-- Wall is hard to beat: about 3% of grid formations and 4% of free ones, nearly all with Torpedo ships.
+- Bulwarks are too hard to beat without Torpedo ships. Worst case: 4 Bulwarks, beaten by 2% of likely formations.
 - Weapon readability is improved but still needs tuning per fleet.
 
 **To check**
@@ -85,7 +85,7 @@ To watch one battle against each fleet, at normal speed, after seeing the range 
 
 ## Simulation
 
-From the project folder (a quick sample of the old grid by default, every grid formation with `-- --full`, a sample of free positions with `-- --free`):
+From the project folder (about 40 seconds; the options are listed at the top of the script):
 
 `godot --headless --path . --script res://Simulations/run_simulation.gd`
 
@@ -102,13 +102,35 @@ One at a time, stopping after each for testing. After steps 1 to 5, run the refe
 5. ~~**Placement.**~~ Built, waiting for a playtest.
 6. ~~**Feedback.**~~ Built, waiting for a playtest.
 7. ~~**Weapon shapes.**~~ Built, waiting for a playtest.
-8. **Play all four fleets, then tune.** Fill in the playtest table.
+8. **Play all eight fleets, then tune.** Fill in the playtest table.
 
 Then, to discuss before building: large battles of about 10 ships per side.
 
 ## Balance baseline
 
-### Weapon shapes, before and after
+### Likely formations against the current fleets
+
+Share of formations that destroy every enemy: 1,500 likely player formations, 100 for each of the 15 ship combinations (see `PROTOTYPE.md`). About two thirds of them contain any given ship.
+
+| Enemy fleet | All formations | Best combination | Wins using Railgun | Torpedo ship | Bulwark |
+|---|---|---|---|---|---|
+| 4 Railguns | 13.5% | RRRB: 38% | 78% | 38% | 85% |
+| 4 Torpedo ships | 43.1% | RRRT: 89% | 85% | 68% | 47% |
+| 4 Bulwarks | 1.9% | TTTT: 28% | 0% | 100% | 0% |
+| 2 Bulwarks + 2 Railguns behind | 6.0% | TTBB: 38% | 23% | 99% | 100% |
+| 2 Bulwarks + 2 Torpedo ships behind | 30.4% | TTTT: 94% | 46% | 100% | 48% |
+| 1 Bulwark + 3 Railguns behind | 14.5% | TTBB: 52% | 39% | 91% | 100% |
+| 2 Torpedo ships + 2 Railguns behind | 21.7% | RRRR: 64% | 93% | 44% | 70% |
+| 2 Bulwarks + 1 Railgun + 1 Torpedo ship behind | 5.2% | TTTB: 30% | 24% | 100% | 95% |
+
+- **4 Bulwarks is too strong.** Only 4 Torpedo ships beat it.
+- **Torpedo ships are in 91 to 100% of wins against every fleet with a Bulwark.** Nothing else breaks Bulwarks reliably.
+- Going all in does not pay off for the player: on average over the fleets, 4 Railguns win 23%, 4 Torpedo ships 21%, 4 Bulwarks 4%. The best combination, 2 Torpedo ships + 2 Bulwarks, wins 27%.
+- One formation of 1,500 beats 7 of the 8 fleets; none beats all 8.
+
+### Weapon shapes, old fleets
+
+These fleets and the old grid are no longer used, so the numbers cannot be compared with the table above. Snipers was 4 Railguns, Wall 3 Bulwarks, Torpedoes 3 Torpedo ships with a Bulwark behind, and Mixed one ship of each type.
 
 Share of formations that destroy every enemy. The same 3,000 formations per fleet were tested before and after.
 
@@ -189,4 +211,6 @@ Steps 1, 2, 4 and 5, **no rear guns, before all ships shared one speed**, sample
 - 2026-12-22: All ships move at the same speed and keep their formation. 80 units/s is a proposal.
 - 2026-12-22: Steps 2, 4 and 5 built together, before the rear guns.
 - 2026-12-23: Each weapon gets its own shape. This replaces the rear guns for every ship, and the Bulwark's volley no longer hits its own lane.
+- 2026-12-23: Eight new enemy fleets named after their ships, with Bulwarks in front and three fleets of a single ship type.
+- 2026-12-23: Simulations use likely player formations instead of the old grid or random positions.
 - The exact numbers for these changes are proposals, to be tuned by playing.

@@ -23,6 +23,8 @@ Globals="*res://Globals.gd"
 
 window/size/viewport_width=540
 window/size/viewport_height=1200
+window/size/window_width_override=432
+window/size/window_height_override=960
 window/stretch/mode="canvas_items"
 window/handheld/orientation=1
 

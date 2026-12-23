@@ -4,14 +4,13 @@ extends SceneTree
 #   godot --headless --path . --script res://Simulations/run_simulation.gd
 #
 # Options, after a "--":
-#   --sample=3000   formations tested against each fleet (default 3000)
-#   --full          every possible formation of the grid instead of a sample
-#   --free          a sample of free positions instead of the grid
-#   --out=name      file name in Simulations/results (default "sample", "full" or "free")
+#   --sample=1500   player formations tested against each fleet (default 1500, 100 per ship combination)
+#   --out=name      file name in Simulations/results (default "likely")
 #   --workers=8     Godot processes to run at once (default: half the logical cores; more was slower)
 #
-# Formations stand on the former 5 x 3 grid, written B21 (Bulwark, column 2, row 1), so that runs stay
-# comparable. Free positions are written B225:50 (225 units from the left, 50 behind the front line).
+# Player formations are ones a player is likely to try, not purely random ones: see _likely_formation().
+# Every ship combination is tested equally often, and the enemy fleets are included as player formations.
+# Ships are written B225:50 (Bulwark, 225 units from the left, 50 behind the front line).
 # The sample always contains the same formations, so two runs can be compared.
 # Work is split between processes because threads were slower: they compete for shared data.
 # Open Simulations/analysis.ipynb to plot the results.
@@ -21,8 +20,6 @@ const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd"
 const Placement = preload("res://Scenes/Battle/placement.gd")
 
 const FLEET_SIZE := 4
-const COLUMNS := 5
-const ROWS := 3
 const SAMPLE_SEED := 20261222
 const RESULTS_DIR := "res://Simulations/results/"
 const HEADER := "fleet,formation,railguns,torpedoes,bulwarks,enemies_destroyed,enemies_survived,player_hp,duration"
@@ -30,6 +27,11 @@ const HEADER := "fleet,formation,railguns,torpedoes,bulwarks,enemies_destroyed,e
 # Ship letters as in PROTOTYPE.md, in the order of the CSV count columns.
 const LETTERS := ["R", "T", "B"]
 const TYPES := {"R": "Railgun", "T": "Torpedo", "B": "Bulwark"}
+
+# Likely formations, in units. The back row is far enough to respect the minimum spacing.
+const FRONT_ROW_DEPTHS := [0, 25, 50]
+const ROW_GAPS := [100, 125, 150]
+const SHIP_GAPS := [100, 125, 150, 175, 200, 225, 250, 300, 350, 400]
 
 var formations: Array[PackedStringArray] = []
 
@@ -40,12 +42,7 @@ func _initialize() -> void:
 		quit(1)
 		return
 
-	if options["free"]:
-		formations = _free_sample(options["sample"])
-	else:
-		formations = _all_formations()
-		if not options["full"]:
-			formations = _fixed_sample(formations, options["sample"])
+	formations = _likely_sample(options["sample"])
 
 	if options["worker"] >= 0:
 		quit(0 if _run_share(options) else 1)
@@ -55,14 +52,12 @@ func _initialize() -> void:
 
 # Returns an empty dictionary if an option is wrong.
 func _read_options() -> Dictionary:
-	var options := {"full": false, "free": false, "sample": 3000, "out": "", "workers": maxi(1, int(OS.get_processor_count() / 2.0)), "worker": -1}
+	var options := {"sample": 1500, "out": "likely", "workers": maxi(1, int(OS.get_processor_count() / 2.0)), "worker": -1}
 	for argument in OS.get_cmdline_user_args():
 		var parts := argument.split("=")
 		var name := parts[0].trim_prefix("--")
 		var value := parts[1] if parts.size() == 2 else ""
-		if name in ["full", "free"] and value == "":
-			options[name] = true
-		elif name in ["sample", "workers"] and value.is_valid_int() and int(value) > 0:
+		if name in ["sample", "workers"] and value.is_valid_int() and int(value) > 0:
 			options[name] = int(value)
 		elif name == "worker" and value.is_valid_int(): # Internal: set by _run_all().
 			options[name] = int(value)
@@ -71,67 +66,103 @@ func _read_options() -> Dictionary:
 		else:
 			printerr("Unknown or invalid option: ", argument)
 			return {}
-	if options["full"] and options["free"]:
-		printerr("Choose either --full or --free: free positions are always a sample.")
-		return {}
-	if options["out"] == "":
-		options["out"] = "full" if options["full"] else ("free" if options["free"] else "sample")
 	return options
 
 
-# Every way to put 4 ships on the player grid, each written as ["B21", "R31", ...].
-func _all_formations() -> Array[PackedStringArray]:
-	var all: Array[PackedStringArray] = []
-	_extend_formation(PackedStringArray(), 0, all)
-	return all
-
-
-func _extend_formation(ships: PackedStringArray, first_cell: int, all: Array[PackedStringArray]) -> void:
-	if ships.size() == FLEET_SIZE:
-		all.append(ships)
-		return
-	for cell in range(first_cell, COLUMNS * ROWS):
-		for letter in LETTERS:
-			var extended := ships.duplicate()
-			extended.append("%s%d%d" % [letter, (cell % COLUMNS) + 1, int(cell / float(COLUMNS)) + 1])
-			_extend_formation(extended, cell + 1, all)
-
-
-# Picks `count` different formations, always the same ones for a given count.
-func _fixed_sample(all: Array[PackedStringArray], count: int) -> Array[PackedStringArray]:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = SAMPLE_SEED
-	count = mini(count, all.size())
-	for i in range(count):
-		var other := rng.randi_range(i, all.size() - 1)
-		var swapped := all[i]
-		all[i] = all[other]
-		all[other] = swapped
-	return all.slice(0, count)
-
-
-# Random ships on random free positions that respect the placement rules, always the same ones.
-func _free_sample(count: int) -> Array[PackedStringArray]:
+# The enemy fleets, then likely formations of each ship combination in turn. All different, always the same.
+func _likely_sample(count: int) -> Array[PackedStringArray]:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SAMPLE_SEED
 	var sample: Array[PackedStringArray] = []
-	for i in range(count):
-		var places: Array[Vector2] = []
+	var known := {}
+	for fleet_name in PrototypeShipData.FLEET_ORDER:
 		var ships := PackedStringArray()
-		while ships.size() < FLEET_SIZE:
-			var place := Placement.snap(Vector2(rng.randf() * CombatSim.FIELD_WIDTH, rng.randf() * Placement.ZONE_DEPTH))
-			if Placement.is_far_enough(place, places):
-				places.append(place)
-				ships.append("%s%d:%d" % [LETTERS[rng.randi_range(0, LETTERS.size() - 1)], place.x, place.y])
+		for enemy in PrototypeShipData.ENEMY_FLEETS[fleet_name]:
+			ships.append(_code(TYPES.find_key(enemy["type"]), enemy["place"]))
 		sample.append(ships)
-	return sample
+		known[" ".join(ships)] = true
+
+	var combinations := _all_combinations()
+	var made := {}
+	for ships in sample: # The enemy fleets count towards their combination.
+		var combination := _combination(ships)
+		made[combination] = made.get(combination, 0) + 1
+	while sample.size() < count:
+		var next: String = combinations[0]
+		for combination in combinations:
+			if made.get(combination, 0) < made.get(next, 0):
+				next = combination
+		var formation := _likely_formation(next, rng)
+		while known.has(" ".join(formation)):
+			formation = _likely_formation(next, rng)
+		known[" ".join(formation)] = true
+		made[next] = made.get(next, 0) + 1
+		sample.append(formation)
+	return sample.slice(0, count)
 
 
-func _place(code: String) -> Vector2:
-	if code.contains(":"):
-		var numbers := code.substr(1).split(":")
-		return Vector2(float(numbers[0]), float(numbers[1]))
-	return CombatSim.grid_place(int(code[1]), int(code[2]))
+# "RRRR", "RRRT"... to "BBBB".
+func _all_combinations() -> Array[String]:
+	var all: Array[String] = []
+	for railguns in range(FLEET_SIZE, -1, -1):
+		for torpedoes in range(FLEET_SIZE - railguns, -1, -1):
+			all.append("R".repeat(railguns) + "T".repeat(torpedoes) + "B".repeat(FLEET_SIZE - railguns - torpedoes))
+	return all
+
+
+func _combination(ships: PackedStringArray) -> String:
+	var letters := ""
+	for letter in LETTERS:
+		for ship in ships:
+			letters += letter if ship[0] == letter else ""
+	return letters
+
+
+# Two evenly spaced rows. Bulwarks go in front of the others; without them, Torpedo ships go in front of
+# Railguns because of their shorter range. Fleets of a single type keep 0 to 2 ships in the back row.
+func _likely_formation(combination: String, rng: RandomNumberGenerator) -> PackedStringArray:
+	var front_letter := "B" if combination.contains("B") else ("T" if combination.contains("T") else "R")
+	var front := combination.count(front_letter)
+	if front == FLEET_SIZE:
+		front -= rng.randi_range(0, 2)
+	var back_ships: Array[String] = []
+	for letter in combination.replace(front_letter, ""):
+		back_ships.append(letter)
+	while front + back_ships.size() < FLEET_SIZE:
+		back_ships.append(front_letter)
+	for i in range(back_ships.size() - 1, 0, -1): # Any order from left to right.
+		var other := rng.randi_range(0, i)
+		var swapped := back_ships[i]
+		back_ships[i] = back_ships[other]
+		back_ships[other] = swapped
+
+	var depth: int = FRONT_ROW_DEPTHS[rng.randi_range(0, FRONT_ROW_DEPTHS.size() - 1)]
+	var row_gap: int = ROW_GAPS[rng.randi_range(0, ROW_GAPS.size() - 1)]
+	var ships := PackedStringArray()
+	for x in _row(front, rng):
+		ships.append(_code(front_letter, Vector2(x, depth)))
+	var back_row := _row(back_ships.size(), rng)
+	for i in range(back_ships.size()):
+		ships.append(_code(back_ships[i], Vector2(back_row[i], depth + row_gap)))
+	return ships
+
+
+# Sideways positions of evenly spaced ships, anywhere they fit.
+func _row(count: int, rng: RandomNumberGenerator) -> Array[float]:
+	var room := CombatSim.FIELD_WIDTH - (2.0 * Placement.EDGE_MARGIN)
+	var gaps := SHIP_GAPS.filter(func(gap): return gap * (count - 1) <= room)
+	var gap: float = gaps[rng.randi_range(0, gaps.size() - 1)]
+	var free_steps := int((room - (gap * maxi(0, count - 1))) / Placement.SNAP)
+	var left := Placement.EDGE_MARGIN + (rng.randi_range(0, free_steps) * Placement.SNAP)
+	var row: Array[float] = []
+	for i in range(count):
+		row.append(left + (i * gap))
+	return row
+
+
+func _code(letter: String, place: Vector2) -> String:
+	return "%s%d:%d" % [letter, place.x, place.y]
+
 
 
 # Starts the worker processes, waits for them, then merges their results into one CSV.
@@ -208,7 +239,7 @@ func _run_battle(fleet_name: String, formation: PackedStringArray) -> String:
 	var counts := {"R": 0, "T": 0, "B": 0}
 	for code in formation:
 		counts[code[0]] += 1
-		sim.add_ship(true, TYPES[code[0]], _place(code))
+		sim.add_ship(true, TYPES[code[0]], CombatSim.read_place(code.substr(1)))
 	for enemy in PrototypeShipData.ENEMY_FLEETS[fleet_name]:
 		sim.add_ship(false, enemy["type"], enemy["place"])
 
