@@ -19,8 +19,8 @@ const SHIP_STATS := {
 		"hp": 80.0,
 		"priority": "Torpedo",
 		"weapons": [
-			{"type": "gun", "look": "beam", "damage": 45.0, "shield_multiplier": 2.0, "reload": 1.5, "shape": {"type": "cone", "angle": 25.0, "range": 650.0}},
-			{"type": "gun", "look": "bullet", "damage": 10.0, "reload": 1.0, "minor": true, "shape": {"type": "side_rear", "angle": 25.0, "range": 250.0}}
+			{"type": "gun", "look": "beam", "damage": 45.0, "shield_multiplier": 2.0, "reload": 1.4, "shape": {"type": "cone", "angle": 30.0, "range": 650.0}},
+			{"type": "gun", "look": "bullet", "damage": 10.0, "reload": 1.0, "minor": true, "shape": {"type": "side_rear", "angle": 30.0, "range": 250.0}}
 		],
 		"player_texture": "res://Assets/Kla'ed/Base/PNGs/Kla'ed - Battlecruiser - Base.png",
 		"enemy_texture": "res://Assets/Nautolan/Designs - Base/PNGs/Nautolan Ship - Battlecruiser - Base.png",
@@ -31,10 +31,10 @@ const SHIP_STATS := {
 	},
 	"Torpedo": {
 		"hp": 45.0,
-		"shield": 60.0,
+		"shield": 25.0,
 		"priority": "Bulwark",
 		"weapons": [
-			{"type": "torpedo", "look": "torpedo", "damage": 75.0, "shield_multiplier": 0.5, "reload": 1.25, "shape": {"type": "circle", "radius": 200.0}, "ignores_front_armor": true, "speed": 400.0, "splash_damage": 40.0, "splash_radius": 120.0}
+			{"type": "torpedo", "look": "torpedo", "damage": 75.0, "shield_multiplier": 0.5, "reload": 1.1, "shape": {"type": "circle", "radius": 200.0}, "ignores_front_armor": true, "speed": 400.0, "splash_damage": 40.0, "splash_radius": 120.0}
 		],
 		"player_texture": "res://Assets/Kla'ed/Base/PNGs/Kla'ed - Torpedo Ship - Base.png",
 		"enemy_texture": "res://Assets/Nautolan/Designs - Base/PNGs/Nautolan Ship - Torpedo Ship.png",

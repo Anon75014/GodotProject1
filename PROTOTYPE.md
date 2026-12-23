@@ -46,14 +46,14 @@ All numbers are starting values, meant to be tuned.
 | In one sentence | Shoots hard, from far away, and breaks shields | Behind a shield, launches slow torpedoes that explode and ignore armor | Shrugs off frontal fire and hits what it passes on either side |
 | Beats | Torpedo ship | Bulwark | Railgun |
 | HP | 80 | 45 | 150 |
-| Shield | None | 60, absorbed before HP | None |
+| Shield | None | 25, absorbed before HP | None |
 | Speed (units/s) | 80 | 80 | 80 |
 | Targets first | Torpedo ship | Bulwark | Railgun |
 | Front weapon | Railgun | Torpedo | Light gun |
 | Damage | 45 | 75, plus 40 around the target | 5 |
 | Damage to shields | Double | Half | Normal |
-| Reload | 1.5 s | 1.25 s | 1 s |
-| Shape | Cone: 25 degrees either side, 650 long | Circle in front: radius 200, touching the ship, so 400 at most | Line: 100 wide, 900 long |
+| Reload | 1.4 s | 1.1 s | 1 s |
+| Shape | Cone: 30 degrees either side, 650 long | Circle in front: radius 200, touching the ship, so 400 at most | Line: 100 wide, 900 long |
 | Ignores frontal armor | No | Yes | No |
 | Second weapon | Small gun: 10 damage, 1 s reload | None | Volley: 80 damage, once per enemy passed, ignores armor |
 | Its shape | The rest of a circle of radius 250: sides and rear | | An arc on each side: 30 degrees either side of straight sideways, radius 175, starting at the ship |
@@ -63,7 +63,7 @@ All numbers are starting values, meant to be tuned.
 
 | Ship | Strong | Weak |
 |---|---|---|
-| Railgun | Far away, up to 275 units sideways | Close flanks, where only the small gun fires |
+| Railgun | Far away, up to 325 units sideways | Close flanks, where only the small gun fires |
 | Torpedo ship | Medium distance, groups | Cannot fire sideways or behind |
 | Bulwark | Passing beside an enemy | An enemy exactly straight ahead only faces the light gun |
 
@@ -86,10 +86,13 @@ Steps 1 to 6 describe the rules before weapon shapes. The tables above include e
 | 9. Torpedo timing | Torpedo reload goes from 2 to 1.25 s, and the Bulwark's side arcs from 45 to 30 degrees. |
 | 10. Lighter torpedoes | Torpedo damage goes from 100 to 75 and Railgun HP from 70 to 80. A Railgun survives one torpedo, and two still destroy a Bulwark. |
 | 11. Volley blind spot | The Bulwark's side arcs start at the ship instead of 50 units away, so the volley also hits enemies almost straight ahead. |
+| 12. Faster Railguns | Railgun reload goes from 1.5 to 1.4 s and its cone from 25 to 30 degrees either side. 1.25 s and 35 degrees were too strong. |
+| 13. Weaker shield | The Torpedo ship's shield goes from 60 to 25. A Railgun still needs two shots, but small guns now break the shield quickly. |
+| 14. Faster torpedoes | Torpedo reload goes from 1.25 to 1.1 s. |
 
 **Why 45 HP in step 4:** with 90 HP and a range of 500, a Torpedo ship launches before the Railgun's second shot, and both die. At 45 HP, one Railgun shot kills it before it is in range.
 
-**Why a shield in step 8:** once Railguns aimed at Torpedo ships first, one shot was enough to remove each of them. Now the first shot breaks the shield and the second destroys the ship. Head-on, the second shot comes at 410 units, just before the torpedo range of 400.
+**Why a shield in step 8:** once Railguns aimed at Torpedo ships first, one shot was enough to remove each of them. Now the first shot breaks the shield and the second destroys the ship. Head-on, the second shot came at 410 units (425 since step 12), before the torpedo range of 400.
 
 **Why step 9:** with a 2 s reload, the second torpedo left when the ships were 80 units apart, after the volley could fire. Now two torpedoes land first, and destroy a Bulwark up to 125 units sideways.
 
@@ -204,9 +207,9 @@ Bulwarks are always in front. The first three fleets have one ship type, to chec
 | 4 Railguns | R75:0 R375:0 R675:0 R375:110 | B150:0 B350:0 B550:0 R350:100 |
 | 4 Torpedo ships | T150:0 T300:0 T450:0 T600:0 | R50:0 R250:0 R450:0 R650:0 |
 | 4 Bulwarks | B150:0 B300:0 B450:0 B600:0 | T200:25 T350:25 T500:25 T650:25 |
-| 2 Bulwarks + 2 Railguns behind | B225:0 B525:0 R225:110 R525:110 | B450:25 B650:25 R125:125 T225:125 |
+| 2 Bulwarks + 2 Railguns behind | B225:0 B525:0 R225:110 R525:110 | B250:25 T125:125 T325:125 T525:125 |
 | 2 Bulwarks + 2 Torpedo ships behind | B225:0 B525:0 T225:110 T525:110 | T225:50 T525:50 R100:150 R400:150 |
-| 1 Bulwark + 3 Railguns behind | B375:0 R225:110 R375:110 R525:110 | B325:25 B425:25 T325:125 R550:125 |
+| 1 Bulwark + 3 Railguns behind | B375:0 R225:110 R375:110 R525:110 | B75:50 B300:50 B525:50 B475:150 |
 | 2 Torpedo ships + 2 Railguns behind | T300:0 T450:0 R150:110 R600:110 | B700:50 R100:175 R275:175 R450:175 |
 | 2 Bulwarks + 1 Railgun + 1 Torpedo ship behind | B225:0 B525:0 R300:110 T450:110 | B300:0 T125:125 R325:125 T525:125 |
 
@@ -224,19 +227,19 @@ Ships are written as column and row of the former grid: `B31` is a Bulwark in co
 
 These fights are automated tests. Each cell shows player HP left / enemy HP left, in the order the ships are listed. HP is rounded; 0 means destroyed. Allow small differences, but the outcome must match. **Bold** marks a result that changes on purpose at that step.
 
-| Player | Enemy | Step 1: pace | Step 2: Bulwark | Step 3: rear guns (not built) | Step 4: torpedoes | Weapon shapes | Shields | Torpedo timing | Lighter torpedoes |
-|---|---|---|---|---|---|---|---|---|---|
-| R31 | T31 | 70 / 0 | 70 / 0 | 70 / 0 | 70 / 0 | 70 / 0 | 70 / 0 | 70 / 0 | **80 / 0** |
-| T31 | B31 | 90 / 0 | **60 / 0** | 60 / 0 | **20 / 0** | 20 / 0 | **45 / 0** | 45 / 0 | 45 / 0 |
-| T31 | B41 | 90 / 0 | **60 / 0** | 60 / 0 | **20 / 0** | **45 / 0** | **45 / 50** | **45 / 0** | 45 / 0 |
-| B31 | R41 | 133 / 0 | 133 / 0 | 133 / 0 | 133 / 0 | **150 / 0** | **100 / 0** | 100 / 0 | 100 / 0 |
-| B31 | R31 | 133 / 70 | **133 / 0** | 133 / 0 | 133 / 0 | **113 / 40** | **63 / 40** | 63 / 40 | **63 / 50** |
-| B31 | B41 | 120 / 120 | **105 / 105** | **85 / 85** | 85 / 85 | **120 / 120** | **70 / 70** | 70 / 70 | 70 / 70 |
-| B31 | B31 | 200 / 200 | **105 / 105** | **85 / 85** | 85 / 85 | **185 / 185** | **135 / 135** | 135 / 135 | 135 / 135 |
-| R31 | R31 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
-| B31 T32 | R21 R41 | 88, 90 / 0, 0 | 88, 90 / 0, 0 | 88, 90 / 0, 0 | **88, 45 / 0, 0** | **145, 0 / 0, 0** | **95, 0 / 0, 0** | 95, 0 / 0, 0 | 95, 0 / 0, 0 |
-| T21 T31 | R21 R41 | 0, 0 / 70, 70 | 0, 0 / 70, 70 | 0, 0 / 70, 70 | 0, 0 / 70, 70 | 0, 0 / 70, 70 | 0, 0 / 70, 70 | 0, 0 / 70, 70 | **0, 0 / 80, 80** |
-| T21 T31 | R31 | 0, 90 / 0 | 0, 90 / 0 | 0, 90 / 0 | **0, 0 / 0** | 0, 0 / 0 | **45, 0 / 0** | 45, 0 / 0 | 45, 0 / 0 |
+| Player | Enemy | Step 1: pace | Step 2: Bulwark | Step 3: rear guns (not built) | Step 4: torpedoes | Weapon shapes | Shields | Torpedo timing | Lighter torpedoes | Faster Railguns |
+|---|---|---|---|---|---|---|---|---|---|---|
+| R31 | T31 | 70 / 0 | 70 / 0 | 70 / 0 | 70 / 0 | 70 / 0 | 70 / 0 | 70 / 0 | **80 / 0** | 80 / 0 |
+| T31 | B31 | 90 / 0 | **60 / 0** | 60 / 0 | **20 / 0** | 20 / 0 | **45 / 0** | 45 / 0 | 45 / 0 | 45 / 0 |
+| T31 | B41 | 90 / 0 | **60 / 0** | 60 / 0 | **20 / 0** | **45 / 0** | **45 / 50** | **45 / 0** | 45 / 0 | 45 / 0 |
+| B31 | R41 | 133 / 0 | 133 / 0 | 133 / 0 | 133 / 0 | **150 / 0** | **100 / 0** | 100 / 0 | 100 / 0 | 100 / 0 |
+| B31 | R31 | 133 / 70 | **133 / 0** | 133 / 0 | 133 / 0 | **113 / 40** | **63 / 40** | 63 / 40 | **63 / 50** | 63 / 50 |
+| B31 | B41 | 120 / 120 | **105 / 105** | **85 / 85** | 85 / 85 | **120 / 120** | **70 / 70** | 70 / 70 | 70 / 70 | 70 / 70 |
+| B31 | B31 | 200 / 200 | **105 / 105** | **85 / 85** | 85 / 85 | **185 / 185** | **135 / 135** | 135 / 135 | 135 / 135 | 135 / 135 |
+| R31 | R31 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| B31 T32 | R21 R41 | 88, 90 / 0, 0 | 88, 90 / 0, 0 | 88, 90 / 0, 0 | **88, 45 / 0, 0** | **145, 0 / 0, 0** | **95, 0 / 0, 0** | 95, 0 / 0, 0 | 95, 0 / 0, 0 | 95, 0 / 0, 0 |
+| T21 T31 | R21 R41 | 0, 0 / 70, 70 | 0, 0 / 70, 70 | 0, 0 / 70, 70 | 0, 0 / 70, 70 | 0, 0 / 70, 70 | 0, 0 / 70, 70 | 0, 0 / 70, 70 | **0, 0 / 80, 80** | 0, 0 / 80, 80 |
+| T21 T31 | R31 | 0, 90 / 0 | 0, 90 / 0 | 0, 90 / 0 | **0, 0 / 0** | 0, 0 / 0 | **45, 0 / 0** | 45, 0 / 0 | 45, 0 / 0 | 45, 0 / 0 |
 
 - **Step 1 changes no result.** Doubling every speed and halving every reload plays the same fight twice as fast. Any difference is a bug.
 - **Weapon shapes** also includes the priority targets.
@@ -244,6 +247,7 @@ These fights are automated tests. Each cell shows player HP left / enemy HP left
 - **Weapon shapes:** a Bulwark's volley no longer hits straight ahead, so R31 survives B31.
 - **Step 5 changes no result** when ships stand at the old grid positions. Any difference is a bug.
 - Step 6 is display only.
+- **Steps 13 and 14 change no result** in these fights.
 - **Step 11 changes no result**, because these ships are either exactly in line or 150 units apart.
 
 ### Measure the balance

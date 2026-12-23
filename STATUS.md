@@ -28,6 +28,9 @@ The first version of the prototype is built and playable. After the first playte
 | Torpedo timing | Done (step 9), to be playtested |
 | Lighter torpedoes, volley display | Done (step 10), to be playtested |
 | Volley without blind spot | Done (step 11), to be playtested |
+| Faster, wider Railgun | Done (step 12), to be playtested |
+| Weaker shield | Done (step 13), playtested |
+| Faster torpedoes | Done (step 14), to be playtested |
 
 ## What works now
 
@@ -71,7 +74,7 @@ The first version of the prototype is built and playable. After the first playte
 
 ## Known problems
 
-- 4 Torpedo ships win 56% on average (first of 15), while fleets of a single ship type should be near the bottom.
+- Railguns with Bulwarks are a bit too strong together (59% on average).
 - Weapon readability is improved but still needs tuning per fleet.
 
 **To check**
@@ -83,7 +86,7 @@ Run after any change to combat rules or ship stats, from the project folder:
 
 `godot --headless --path . --script res://Tests/reference_fights.gd`
 
-The expected results for each step are in `PROTOTYPE.md`. The build is tested against the "Lighter torpedoes" column. Two fights were added to the original nine: B31 against B31, and T21 T31 against R31. Four more tests check that the shot that breaks a shield does not touch HP, that a Torpedo ship destroys a Bulwark before its volley, that one volley hits both sides, and that it only misses a Railgun exactly straight ahead. Every fight and example solution is tested at battle pace 0.75, 1 and 1.25.
+The expected results for each step are in `PROTOTYPE.md`. The build is tested against the "Faster Railguns" column, which steps 13 and 14 do not change. Two fights were added to the original nine: B31 against B31, and T21 T31 against R31. Four more tests check that the shot that breaks a shield does not touch HP, that a Torpedo ship destroys a Bulwark before its volley, that one volley hits both sides, and that it only misses a Railgun exactly straight ahead. Every fight and example solution is tested at battle pace 0.75, 1 and 1.25.
 
 If stats changed on purpose, update the expected results in the script and in `PROTOTYPE.md`.
 
@@ -97,7 +100,7 @@ From the project folder (about 30 seconds). Every ship combination fights every 
 
 `godot --headless --path . --script res://Simulations/run_simulation.gd`
 
-Then open `Simulations/analysis.ipynb` and Run All. Its three charts show whether the triangle works, whether any fleet is too strong or useless and how it wins (wipeout, clear, close or pyrrhic), and whether placement matters. The first cell explains how to compare two runs before and after a stat change.
+Then open `Simulations/analysis.ipynb` and Run All. Its three charts show whether the triangle works, how every fleet does against every other one (a win matrix), and whether placement matters. The first cell explains how to compare two runs before and after a stat change.
 
 With `-- --fleets`, it tests likely formations against the eight enemy fleets instead, to check how hard they are. The notebook does not show those results. Result files are not committed.
 
@@ -116,7 +119,10 @@ One at a time, stopping after each for testing. After steps 1 to 5, run the refe
 9. ~~**Torpedo timing.**~~ Built, waiting for a playtest.
 10. ~~**Lighter torpedoes.**~~ Built, waiting for a playtest.
 11. ~~**Volley blind spot.**~~ Built, waiting for a playtest.
-12. **Play all eight fleets, then tune.** Fill in the playtest table.
+12. ~~**Faster Railguns.**~~ Built, waiting for a playtest.
+13. ~~**Weaker shield.**~~ Done.
+14. ~~**Faster torpedoes.**~~ Built, waiting for a playtest.
+15. **Play all eight fleets, then tune.** Fill in the playtest table.
 
 Then, to discuss before building: large battles of about 10 ships per side.
 
@@ -130,51 +136,51 @@ Measured on 23 December 2026 with the current ship stats. Both sides use likely 
 
 | Your fleet | Against 4 Railguns | Against 4 Torpedo ships | Against 4 Bulwarks |
 |---|---|---|---|
-| 4 Railguns | 50% | 98% | 1% |
-| 4 Torpedo ships | 2% | 50% | 100% |
-| 4 Bulwarks | 99% | 0% | 50% |
+| 4 Railguns | 50% | 99% | 2% |
+| 4 Torpedo ships | 1% | 50% | 99% |
+| 4 Bulwarks | 98% | 1% | 50% |
 
 - On target: every type clearly beats the one it should.
 
 ### Average win rates
 
-Against the 14 other ship combinations, with 100 battles per pair. Target: every fleet between 30 and 70%, and the fleets of a single ship type (in bold) at the bottom. "Before" is with the blind spot of the Bulwark's volley. The win rate is all wins plus half of the draws.
+Against the 14 other ship combinations, with 100 battles per pair. Target: every fleet between 30 and 70%, and the fleets of a single ship type (in bold) at the bottom. "Before" is with the 1.25 s torpedo reload. The win rate is all wins plus half of the draws.
 
 | Rank | Your fleet | Win rate | Before | Wipeout | Clear | Close | Pyrrhic | Draw |
 |---|---|---|---|---|---|---|---|---|
-| 1 | **4 Torpedo ships** | **56%** | 56% | 7% | 21% | 12% | 7% | 18% |
-| 2 | 1 Railgun + 3 Torpedo ships | **56%** | 57% | 4% | 21% | 13% | 7% | 20% |
-| 3 | 1 Railgun + 2 Torpedo ships + 1 Bulwark | **54%** | 55% | 2% | 12% | 13% | 13% | 29% |
-| 4 | 3 Railguns + 1 Bulwark | **54%** | 55% | 7% | 16% | 10% | 11% | 18% |
-| 5 | 2 Railguns + 2 Bulwarks | **54%** | 53% | 6% | 18% | 11% | 7% | 24% |
-| 6 | 2 Railguns + 1 Torpedo ship + 1 Bulwark | **53%** | 57% | 2% | 14% | 12% | 12% | 28% |
-| 7 | 2 Railguns + 2 Torpedo ships | **51%** | 54% | 2% | 17% | 12% | 9% | 21% |
-| 8 | 3 Torpedo ships + 1 Bulwark | **51%** | 50% | 5% | 16% | 9% | 11% | 22% |
-| 9 | 2 Torpedo ships + 2 Bulwarks | **50%** | 46% | 2% | 10% | 10% | 16% | 23% |
-| 10 | 1 Railgun + 1 Torpedo ship + 2 Bulwarks | **47%** | 47% | 3% | 12% | 11% | 7% | 27% |
-| 11 | **4 Bulwarks** | **47%** | 40% | 7% | 15% | 12% | 5% | 17% |
-| 12 | 1 Railgun + 3 Bulwarks | **46%** | 44% | 8% | 13% | 11% | 4% | 20% |
-| 13 | 1 Torpedo ship + 3 Bulwarks | **45%** | 40% | 5% | 11% | 10% | 7% | 22% |
-| 14 | **4 Railguns** | **44%** | 48% | 9% | 13% | 6% | 11% | 12% |
-| 15 | 3 Railguns + 1 Torpedo ship | **44%** | 49% | 4% | 12% | 7% | 11% | 20% |
+| 1 | 3 Railguns + 1 Bulwark | **59%** | 59% | 10% | 18% | 10% | 11% | 17% |
+| 2 | 2 Railguns + 2 Bulwarks | **57%** | 58% | 7% | 18% | 12% | 8% | 23% |
+| 3 | 2 Railguns + 1 Torpedo ship + 1 Bulwark | **55%** | 55% | 2% | 13% | 8% | 18% | 27% |
+| 4 | 1 Railgun + 2 Torpedo ships + 1 Bulwark | **55%** | 54% | 1% | 9% | 8% | 21% | 32% |
+| 5 | 3 Torpedo ships + 1 Bulwark | **50%** | 49% | 5% | 8% | 5% | 18% | 26% |
+| 6 | 1 Railgun + 3 Torpedo ships | **49%** | 49% | 4% | 9% | 6% | 18% | 23% |
+| 7 | 2 Torpedo ships + 2 Bulwarks | **49%** | 48% | 2% | 8% | 7% | 19% | 27% |
+| 8 | 1 Railgun + 3 Bulwarks | **49%** | 50% | 8% | 13% | 11% | 6% | 22% |
+| 9 | **4 Torpedo ships** | **48%** | 47% | 6% | 9% | 4% | 20% | 20% |
+| 10 | 2 Railguns + 2 Torpedo ships | **48%** | 47% | 2% | 12% | 8% | 15% | 23% |
+| 11 | 1 Railgun + 1 Torpedo ship + 2 Bulwarks | **48%** | 49% | 3% | 10% | 10% | 11% | 28% |
+| 12 | **4 Bulwarks** | **47%** | 49% | 6% | 14% | 11% | 7% | 18% |
+| 13 | 3 Railguns + 1 Torpedo ship | **46%** | 46% | 6% | 10% | 6% | 15% | 18% |
+| 14 | **4 Railguns** | **46%** | 46% | 11% | 13% | 4% | 12% | 13% |
+| 15 | 1 Torpedo ship + 3 Bulwarks | **43%** | 44% | 5% | 9% | 9% | 9% | 24% |
 
 - **Wipeout:** all 4 enemies destroyed, at most 1 ship lost. **Clear:** at least 2 more destroyed than lost. **Close:** 1 more. **Pyrrhic:** a win that cost 2 or 3 ships.
 - Every fleet is in the target range.
-- **Fleets of a single ship type are not all at the bottom:** 4 Torpedo ships are first, 4 Bulwarks 11th and 4 Railguns 14th.
-- **Bulwarks now crush Railguns:** 4 Bulwarks wipe out 4 Railguns in 52% of battles, up from 23%.
-- **Railguns are now the weakest ship:** 4 Railguns and 3 Railguns + 1 Torpedo ship are last.
-- **Wipeouts are still uncommon:** at most 9% of the battles of any fleet. Most often, some ships cross the field alive.
+- **Fleets of a single ship type:** 4 Torpedo ships are 9th, 4 Bulwarks 12th (they were 6th) and 4 Railguns 14th. All win less than half of their battles.
+- **Railguns with Bulwarks are still the strongest mix,** at 59%. The three best fleets all have both.
+- **The weakest fleets are close to each other:** 3 Railguns + 1 Torpedo ship, 4 Railguns and 1 Torpedo ship + 3 Bulwarks, at 43 to 46%.
+- **Wipeouts:** at most 11% of the battles of any fleet. Most often, some ships cross the field alive.
 
 ### Does placement matter between mixed fleets?
 
 | How often the favorite wins | Matchups, out of 66 |
 |---|---|
 | 50 to 65% (open) | 24 |
-| 65 to 80% (advantage) | 20 |
-| 80 to 90% (hard) | 13 |
-| 90 to 100% (almost decided) | 9 |
+| 65 to 80% (advantage) | 24 |
+| 80 to 90% (hard) | 11 |
+| 90 to 100% (almost decided) | 7 |
 
-- 14% of the matchups are almost decided before the battle starts, about the same as before.
+- 11% of the matchups are almost decided before the battle starts, as before.
 
 ## Playtest notes
 
@@ -185,6 +191,9 @@ Against the 14 other ship combinations, with 100 battles per pair. Target: every
 | 2026-12-23 | A few manual fights, with shields | Bulwarks reach close range before Torpedo ships can kill them, then destroy them with the volley. | Not noted | Torpedo reload 1.25 s, narrower volley arcs |
 | 2026-12-23 | Manual fight | The volley looks like it only fires on one side. The rules already hit both; only the display was misleading. | Not noted | Volley drawn on both sides, over the area it hits |
 | 2026-12-23 | Manual fights and simulation results | Bulwarks rarely wipe out fleets, even those made mostly of Railguns. | Not noted | Volley reaches enemies almost straight ahead |
+| 2026-12-23 | 8 battles, watched | Railguns struggle against Torpedo ships, for example 2 Railguns + 2 Bulwarks against 4 Torpedo ships. | Not noted | Railgun reload 1.25 s, cone 35 degrees |
+| 2026-12-23 | 5 battles with 1 to 4 Railguns, watched | Railguns are now too strong and wipe out too much. The fire rate looks like the cause. | Not noted | Railgun reload 1.4 s, then cone 30 degrees |
+| 2026-12-23 | With the weaker shield | Bulwarks are a bit too strong. | Not noted | Torpedo reload 1.1 s |
 
 ## Decisions
 
@@ -215,4 +224,8 @@ Against the 14 other ship combinations, with 100 battles per pair. Target: every
 - 2026-12-23: Balance results separate wipeouts, clear, close and pyrrhic wins.
 - 2026-12-23: Torpedo damage goes from 100 to 75 and Railgun HP from 70 to 80, so that a Railgun survives one torpedo. Two still destroy a Bulwark.
 - 2026-12-23: The Bulwark's side arcs start at the ship itself instead of 50 units away. Two thirds of the Railguns that survived 4 Bulwarks were in that blind spot.
+- 2026-12-23: Railgun reload goes from 1.5 to 1.25 s and its cone from 25 to 35 degrees either side.
+- 2026-12-23: Railgun reload goes up to 1.4 s and its cone back to 30 degrees, because 1.25 s and 35 degrees were too strong.
+- 2026-12-23: The Torpedo ship's shield goes from 60 to 25, because 4 Torpedo ships were too strong for a fleet of a single ship type.
+- 2026-12-23: Torpedo reload goes from 1.25 to 1.1 s, because Bulwarks were a bit too strong. Lower Bulwark HP was rejected: two torpedoes would still be needed.
 - The exact numbers for these changes are proposals, to be tuned by playing.
