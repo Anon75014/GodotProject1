@@ -3,6 +3,7 @@ extends Node2D
 const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd")
 const CombatSim = preload("res://Scenes/Battle/combat_sim.gd")
 const Placement = preload("res://Scenes/Battle/placement.gd")
+const WeaponShape = preload("res://Scenes/Battle/weapon_shape.gd")
 const ShipView = preload("res://Scenes/Battle/ship_view.gd")
 const BattleEffects = preload("res://Scenes/Battle/battle_effects.gd")
 
@@ -564,7 +565,7 @@ func _step_combat() -> void:
 		var source = displays[hit.source.id]
 		if hit.weapon.look != "bullet":
 			source["node"].play_fire(BattleEffects.CHARGE_TIME)
-		effects.fire(source, displays[hit.target.id], hit.weapon.look, hit.weapon.is_rear, hit.damage)
+		effects.fire(source, displays[hit.target.id], hit.weapon.look, hit.damage)
 	for torpedo in sim.launches:
 		displays[torpedo.source.id]["node"].play_fire(BattleEffects.CHARGE_TIME)
 	for explosion in sim.explosions:
@@ -636,21 +637,33 @@ func _draw_attack_range() -> void:
 	var is_valid = dragging_ship_id == -1 or _is_valid_place(place)
 	var color = Color(0.45, 0.85, 1.0) if is_valid else Color(1.0, 0.3, 0.3)
 	var at = Vector2(place.x, CombatSim.start_y(true, place.y))
-	var sweep_reach = 0.0
-	for weapon in PrototypeShipData.SHIP_STATS[s["type"]]["weapons"]:
-		var ahead = 0.0 if weapon.get("rear", false) else weapon["range"]
-		var behind = weapon["range"] if weapon.get("rear", false) or weapon["type"] == "volley" else 0.0
-		var top_left = _unit_to_screen(at - Vector2(weapon["reach"], ahead))
-		var area = Rect2(top_left, Vector2(weapon["reach"] * 2.0, ahead + behind) * unit_to_px).intersection(battle_rect)
-		draw_rect(area, Color(color, 0.12), true)
-		draw_rect(area, Color(color, 0.35), false, 1.5)
-		sweep_reach = maxf(sweep_reach, weapon["reach"])
+	var weapons = PrototypeShipData.SHIP_STATS[s["type"]]["weapons"]
+	for weapon in weapons:
+		var opacity = 0.4 if weapon.get("minor", false) else 1.0
+		for outline in WeaponShape.outlines(weapon["shape"]):
+			_draw_range_shape(at, outline, color, opacity)
 
 	# Where the ship will land, as wide as the minimum spacing.
 	draw_arc(_unit_to_screen(at), Placement.MIN_SPACING * 0.5 * unit_to_px, 0.0, TAU, 32, Color(color, 0.8), 2.0)
 	for e in enemy_roster:
-		if absf(e["place"].x - place.x) <= sweep_reach:
+		var side = absf(e["place"].x - place.x)
+		if weapons.any(func(w): return WeaponShape.covers(w["shape"], side)):
 			draw_arc(_place_to_screen("enemy", e["place"]), 36.0, 0.0, TAU, 32, Color(1.0, 0.85, 0.3, 0.9), 2.5)
+
+
+# One outline around a ship at `at`, in units, cut at the edges of the battlefield.
+func _draw_range_shape(at: Vector2, outline: PackedVector2Array, color: Color, opacity: float) -> void:
+	var points = PackedVector2Array()
+	for point in outline:
+		points.append(_unit_to_screen(at + point))
+	var field = PackedVector2Array([
+		battle_rect.position, Vector2(battle_rect.end.x, battle_rect.position.y),
+		battle_rect.end, Vector2(battle_rect.position.x, battle_rect.end.y)
+	])
+	for piece in Geometry2D.intersect_polygons(points, field):
+		draw_colored_polygon(piece, Color(color, 0.14 * opacity))
+		piece.append(piece[0])
+		draw_polyline(piece, Color(color, 0.5 * opacity), 1.5, true)
 
 
 func _draw_tray_slots() -> void:

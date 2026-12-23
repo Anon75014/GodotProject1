@@ -15,7 +15,8 @@ const SHIP_STATS := {
 	"Railgun": {
 		"hp": 70.0,
 		"weapons": [
-			{"type": "gun", "look": "beam", "damage": 45.0, "reload": 1.5, "range": 650.0, "reach": 150.0}
+			{"type": "gun", "look": "beam", "damage": 45.0, "reload": 1.5, "shape": {"type": "cone", "angle": 25.0, "range": 650.0}},
+			{"type": "gun", "look": "bullet", "damage": 10.0, "reload": 1.0, "minor": true, "shape": {"type": "side_rear", "angle": 25.0, "range": 250.0}}
 		],
 		"player_texture": "res://Assets/Kla'ed/Base/PNGs/Kla'ed - Battlecruiser - Base.png",
 		"enemy_texture": "res://Assets/Nautolan/Designs - Base/PNGs/Nautolan Ship - Battlecruiser - Base.png",
@@ -27,7 +28,7 @@ const SHIP_STATS := {
 	"Torpedo": {
 		"hp": 45.0,
 		"weapons": [
-			{"type": "torpedo", "look": "torpedo", "damage": 100.0, "reload": 1.5, "range": 500.0, "reach": 150.0, "ignores_front_armor": true, "speed": 400.0, "splash_damage": 40.0, "splash_radius": 120.0}
+			{"type": "torpedo", "look": "torpedo", "damage": 100.0, "reload": 1.5, "shape": {"type": "circle", "radius": 250.0}, "ignores_front_armor": true, "speed": 400.0, "splash_damage": 40.0, "splash_radius": 120.0}
 		],
 		"player_texture": "res://Assets/Kla'ed/Base/PNGs/Kla'ed - Torpedo Ship - Base.png",
 		"enemy_texture": "res://Assets/Nautolan/Designs - Base/PNGs/Nautolan Ship - Torpedo Ship.png",
@@ -40,8 +41,8 @@ const SHIP_STATS := {
 		"hp": 200.0,
 		"front_armor_multiplier": 0.5,
 		"weapons": [
-			{"type": "gun", "look": "bullet", "damage": 5.0, "reload": 1.0, "range": 900.0, "reach": 150.0},
-			{"type": "volley", "look": "wave", "damage": 80.0, "range": 20.0, "reach": 150.0, "ignores_front_armor": true}
+			{"type": "gun", "look": "bullet", "damage": 8.0, "reload": 1.0, "minor": true, "shape": {"type": "line", "half_width": 50.0, "range": 900.0}},
+			{"type": "volley", "look": "wave", "damage": 80.0, "shape": {"type": "broadside", "angle": 45.0, "range": 175.0, "gap": 50.0}, "ignores_front_armor": true}
 		],
 		"player_texture": "res://Assets/Kla'ed/Base/PNGs/Kla'ed - Dreadnought - Base.png",
 		"enemy_texture": "res://Assets/Nautolan/Designs - Base/PNGs/Nautolan Ship - Dreadnought - Base.png",

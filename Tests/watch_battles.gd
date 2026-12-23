@@ -12,7 +12,7 @@ const BATTLES := {
 	"Torpedoes": "R11 T21 R31 R51",
 	"Mixed": "B31 T22 T32 T23"
 }
-const SETUP_TIME := 2.0
+const RANGE_TIME := 1.5 # How long the range of each ship is shown before the battle.
 const RESULT_TIME := 3.0
 
 
@@ -28,8 +28,10 @@ func _play_all() -> void:
 		battle._on_fleet_selected(fleet_name)
 		for code in BATTLES[fleet_name].split(" "):
 			battle._add_loadout_ship(TYPES[code[0]], CombatSim.grid_place(int(code[1]), int(code[2])))
-		battle._refresh_setup_state()
-		await create_timer(SETUP_TIME).timeout
+		for ship in battle.loadout_ships:
+			battle.selected_ship_id = ship["id"]
+			battle._refresh_setup_state()
+			await create_timer(RANGE_TIME).timeout
 
 		battle._on_start_pressed()
 		while battle.phase == battle.Phase.COMBAT:

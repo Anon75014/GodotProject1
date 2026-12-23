@@ -6,6 +6,7 @@ extends RefCounted
 # y = 0 is the enemy front line, y = FRONT_DISTANCE the player front line.
 
 const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd")
+const WeaponShape = preload("res://Scenes/Battle/weapon_shape.gd")
 
 const FIXED_DT := 1.0 / 60.0
 const FIELD_WIDTH := 750.0
@@ -22,12 +23,11 @@ enum WeaponType { GUN, TORPEDO, VOLLEY }
 class Weapon:
 	var type: WeaponType
 	var look: String
-	var is_rear: bool
 	var damage: float
 	var reload: float
 	var reload_timer := 0.0
-	var max_range: float
-	var reach: float
+	var shape: Dictionary
+	var spans := {} # WeaponShape.span() for each enemy, by ship id. It never changes during a battle.
 	var ignores_front_armor: bool
 	var already_hit: Array[int] = [] # Ship ids. Volleys hit each enemy once.
 	var torpedo_speed: float
@@ -121,8 +121,7 @@ func add_ship(is_player: bool, type: String, place: Vector2) -> Ship:
 	ship.front_armor_multiplier = stats.get("front_armor_multiplier", 1.0)
 	for weapon_stats in stats["weapons"]:
 		var weapon := _create_weapon(weapon_stats)
-		if weapon.is_rear or weapon.type == WeaponType.VOLLEY:
-			_rear_reach = maxf(_rear_reach, weapon.max_range)
+		_rear_reach = maxf(_rear_reach, WeaponShape.max_behind(weapon.shape))
 		ship.weapons.append(weapon)
 	ships.append(ship)
 	return ship
@@ -212,11 +211,9 @@ func _create_weapon(stats: Dictionary) -> Weapon:
 	var weapon := Weapon.new()
 	weapon.type = {"gun": WeaponType.GUN, "torpedo": WeaponType.TORPEDO, "volley": WeaponType.VOLLEY}[stats["type"]]
 	weapon.look = stats["look"]
-	weapon.is_rear = stats.get("rear", false)
 	weapon.damage = stats["damage"]
 	weapon.reload = stats.get("reload", 0.0) / pace
-	weapon.max_range = stats["range"]
-	weapon.reach = stats["reach"]
+	weapon.shape = stats["shape"]
 	weapon.ignores_front_armor = stats.get("ignores_front_armor", false)
 	weapon.torpedo_speed = stats.get("speed", 0.0) * pace
 	weapon.splash_damage = stats.get("splash_damage", 0.0)
@@ -286,23 +283,16 @@ func _fire_gun(ship: Ship, weapon: Weapon) -> void:
 		hits.append(_create_hit(ship, target, weapon, weapon.damage))
 
 
-# Nearest enemy ahead (or behind, for rear guns) within sideways reach. On a tie, the leftmost.
-# An enemy exactly level counts as ahead.
+# Nearest enemy inside the weapon's shape. On a tie, the leftmost.
 func _find_target(ship: Ship, weapon: Weapon) -> Ship:
 	var best: Ship = null
-	var best_distance := INF
+	var best_distance := INF # Squared.
 	for target in ships:
-		if target.is_player == ship.is_player or not target.is_active():
+		if target.is_player == ship.is_player or not target.is_active() or not _covers(ship, weapon, target):
 			continue
-		if absf(target.x - ship.x) > weapon.reach:
-			continue
-		var distance := ship.distance_ahead(target)
-		if weapon.is_rear:
-			distance = -distance
-			if distance == 0.0:
-				continue
-		if distance < 0.0 or distance > weapon.max_range:
-			continue
+		var dx := target.x - ship.x
+		var dy := target.y - ship.y
+		var distance := (dx * dx) + (dy * dy)
 		var is_tie := best != null and is_equal_approx(distance, best_distance)
 		if (is_tie and target.x < best.x) or (not is_tie and distance < best_distance):
 			best = target
@@ -310,13 +300,23 @@ func _find_target(ship: Ship, weapon: Weapon) -> Ship:
 	return best
 
 
+func _covers(ship: Ship, weapon: Weapon, target: Ship) -> bool:
+	var span := _span(ship, weapon, target)
+	var ahead := ship.distance_ahead(target)
+	return ahead >= span.x and ahead <= span.y
+
+
+func _span(ship: Ship, weapon: Weapon, target: Ship) -> Vector2:
+	if not weapon.spans.has(target.id):
+		weapon.spans[target.id] = WeaponShape.span(weapon.shape, absf(target.x - ship.x))
+	return weapon.spans[target.id]
+
+
 func _fire_volley(ship: Ship, weapon: Weapon) -> void:
 	for target in ships:
 		if target.is_player == ship.is_player or not target.is_active():
 			continue
-		if absf(target.x - ship.x) > weapon.reach or absf(target.y - ship.y) > weapon.max_range:
-			continue
-		if weapon.already_hit.has(target.id):
+		if weapon.already_hit.has(target.id) or not _covers(ship, weapon, target):
 			continue
 		weapon.already_hit.append(target.id)
 		hits.append(_create_hit(ship, target, weapon, weapon.damage))
@@ -327,8 +327,8 @@ func _create_hit(source: Ship, target: Ship, weapon: Weapon, damage: float) -> H
 	hit.source = source
 	hit.target = target
 	hit.weapon = weapon
-	# Rear guns hit from behind, where there is no armor.
-	var is_armored := not weapon.ignores_front_armor and not weapon.is_rear
+	# Once two ships are level or past each other, frontal armor no longer helps.
+	var is_armored := not weapon.ignores_front_armor and source.distance_ahead(target) > 0.0
 	hit.damage = damage * target.front_armor_multiplier if is_armored else damage
 	return hit
 
@@ -352,17 +352,14 @@ func _count_quiet_steps() -> int:
 			battle_end = maxf(battle_end, (ahead + _rear_reach) / closing_speed)
 
 			for weapon in ship.weapons:
-				if absf(target.x - ship.x) > weapon.reach:
-					continue
-				var time_to_range := (ahead - weapon.max_range) / closing_speed
-				if weapon.type == WeaponType.VOLLEY:
-					if ahead >= -weapon.max_range and not weapon.already_hit.has(target.id):
-						next_event = minf(next_event, time_to_range)
-				elif weapon.is_rear:
-					if ahead >= -weapon.max_range:
-						next_event = minf(next_event, maxf(ahead / closing_speed, weapon.reload_timer))
-				elif ahead >= 0.0:
+				var span := _span(ship, weapon, target)
+				if span.x > span.y or ahead < span.x:
+					continue # Never covered, or not any more.
+				var time_to_range := (ahead - span.y) / closing_speed
+				if weapon.type != WeaponType.VOLLEY:
 					next_event = minf(next_event, maxf(time_to_range, weapon.reload_timer))
+				elif not weapon.already_hit.has(target.id):
+					next_event = minf(next_event, time_to_range)
 	# Stop two steps early so rounding can never skip an event.
 	return maxi(0, int(minf(next_event, battle_end) / FIXED_DT) - 2)
 

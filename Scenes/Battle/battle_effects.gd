@@ -40,9 +40,9 @@ var textures: Dictionary = {}
 
 
 # look: "beam", "wave" or "bullet", from the weapon data.
-func fire(source: Dictionary, target: Dictionary, look: String, is_rear: bool, damage: float) -> void:
+func fire(source: Dictionary, target: Dictionary, look: String, damage: float) -> void:
 	shots.append({
-		"source": source, "target": target, "look": look, "rear": is_rear, "damage": damage,
+		"source": source, "target": target, "look": look, "damage": damage,
 		"charge": 0.0 if look == "bullet" else CHARGE_TIME, "elapsed": 0.0, "travel": -1.0, "landed": false
 	})
 
@@ -51,7 +51,7 @@ func fire(source: Dictionary, target: Dictionary, look: String, is_rear: bool, d
 func blast(at: Vector2, radius: float, side: String) -> void:
 	var center: Vector2 = unit_to_screen.call(at)
 	var edge: Vector2 = unit_to_screen.call(at + Vector2(radius, 0))
-	blasts.append({"at": center, "radius": edge.x - center.x, "color": PrototypeShipData.SHOT_COLORS[side], "ring_only": false, "elapsed": 0.0})
+	blasts.append({"at": center, "radius": edge.x - center.x, "color": PrototypeShipData.SHOT_COLORS[side], "sides_only": false, "elapsed": 0.0})
 
 
 # A damage number that floats up from the ship. Close hits on one ship are spread sideways.
@@ -87,8 +87,8 @@ func advance(delta: float) -> void:
 		shot["elapsed"] += delta
 		if shot["travel"] < 0.0 and shot["elapsed"] >= shot["charge"]:
 			shot["travel"] = _travel_time(shot)
-			if shot["look"] == "wave": # The volley bursts all around the ship.
-				blasts.append({"at": _screen_pos(shot["source"]), "radius": 80.0, "color": _color(shot["source"]), "ring_only": true, "elapsed": 0.0})
+			if shot["look"] == "wave": # The volley bursts on both sides of the ship.
+				blasts.append({"at": _screen_pos(shot["source"]), "radius": 80.0, "color": _color(shot["source"]), "sides_only": true, "elapsed": 0.0})
 		if not shot["landed"] and shot["elapsed"] >= shot["charge"] + maxf(shot["travel"], 0.0):
 			shot["landed"] = true
 			impacts.append({"at": _target_point(shot), "color": _color(shot["source"]), "size": 0.4 if shot["look"] == "bullet" else 1.0, "elapsed": 0.0})
@@ -151,11 +151,14 @@ func _draw_blast(item: Dictionary) -> void:
 	var t = item["elapsed"] / BLAST_TIME
 	var radius = item["radius"] * (1.0 - pow(1.0 - t, 3.0)) # Fast at first, then slows down.
 	var fade = 1.0 - t
-	if not item["ring_only"]:
+	if item["sides_only"]:
+		draw_arc(item["at"], radius, -PI * 0.25, PI * 0.25, 24, Color(item["color"], fade), 4.0)
+		draw_arc(item["at"], radius, PI * 0.75, PI * 1.25, 24, Color(item["color"], fade), 4.0)
+	else:
 		draw_circle(item["at"], radius, Color(1.0, 0.5, 0.15, 0.45 * fade))
 		draw_circle(item["at"], radius * 0.6, Color(1.0, 0.85, 0.5, 0.6 * fade))
 		draw_circle(item["at"], radius * 0.3, Color(1, 1, 1, 0.8 * fade))
-	draw_arc(item["at"], radius, 0.0, TAU, 48, Color(item["color"], fade), 3.0)
+		draw_arc(item["at"], radius, 0.0, TAU, 48, Color(item["color"], fade), 3.0)
 
 
 func _draw_torpedo(torpedo) -> void:
@@ -263,7 +266,9 @@ func _source_point(shot: Dictionary) -> Vector2:
 	var at = _screen_pos(source)
 	if shot["look"] == "wave":
 		return at + Vector2(signf(_screen_pos(shot["target"]).x - at.x) * 28.0, 0)
-	var forward = 1.0 if (source["side"] == "enemy") != shot["rear"] else -1.0
+	if shot["look"] == "bullet": # Small guns turn towards their target.
+		return at + (at.direction_to(_screen_pos(shot["target"])) * MUZZLE_DISTANCE)
+	var forward = 1.0 if source["side"] == "enemy" else -1.0
 	return at + Vector2(_beam_offset(shot), forward * MUZZLE_DISTANCE)
 
 

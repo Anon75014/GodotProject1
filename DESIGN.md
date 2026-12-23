@@ -33,8 +33,8 @@ What makes it different: **fleets cross**, so passing beside an enemy matters as
 - All ships fly straight at constant speed. Circling and chasing were considered and dropped for now. [Decided]
 - Ships never collide. When they overlap, one passes above the other. This is visual only. [Decided]
 - Combat ends when every ship is destroyed or has left the field. [Proposed]
-- Every ship can fire behind it at short range. [Decided]
-- Rear guns are weak and ignore frontal armor, so a Bulwark's back is its weak spot. [Proposed]
+- Each weapon covers its own shape, so where a ship can fire depends on the ship. [Decided] Shapes: cone, circle in front, line, side arcs.
+- Only the Railgun can fire behind it, with a weak gun. Frontal armor does not help once two ships are level or have passed each other. [Proposed]
 - Front, side and rear armor can differ. [Proposed]
 - Torpedoes have a long range and explode. [Decided] The explosion also damages nearby enemies, which punishes tight groups. [Proposed]
 - Damage appears as small numbers above the ship that was hit. [To test]
@@ -53,7 +53,7 @@ A battle has three phases: **approach**, **crossing**, **aftermath**.
 
 Core triangle: snipers beat breakers, breakers beat armored ships, armored ships beat snipers. [Decided]
 
-The former tank and crosser roles are combined in the Bulwark: heavy front armor, a weak long-range front gun, and a volley that hits everything it passes close to, including ships in its own lane. [Decided]
+The former tank and crosser roles are combined in the Bulwark: heavy front armor, a weak long-range front gun, and a volley on each side that hits what it passes. A ship straight ahead only faces the front gun. [Decided]
 
 | Family | Ship | Idea |
 |---|---|---|
@@ -61,7 +61,7 @@ The former tank and crosser roles are combined in the Bulwark: heavy front armor
 | | Missile ship | Salvo flies over the front line |
 | | Flak cannon | Long-range area damage; clears drones |
 | Breakers (medium range) | Torpedo ship | Fragile; long-range torpedoes explode and ignore armor |
-| Armored (crossing) | Bulwark | Heavy front armor; weak long-range gun; volley at each enemy it passes, own lane included |
+| Armored (crossing) | Bulwark | Heavy front armor; weak long-range gun; volley at each enemy it passes on either side |
 | Support (protection) | Carrier | Launches drones that absorb shots and intercept missiles |
 | | Aegis | Shield over itself and its neighbors |
 | Special crossers | Pulsar | Shockwave around itself; answers swarms up close |
@@ -74,7 +74,7 @@ The former tank and crosser roles are combined in the Bulwark: heavy front armor
 - Closers are a later addition. They sit outside the triangle and trade fighting strength for more resources and fewer escapees. [Decided in principle]
 - Ramming ships and stealing enemy ships were rejected. [Decided] A kamikaze upgrade is being considered instead (see Fleet styles).
 - The Pulsar now overlaps with the Bulwark, which also hits everything close to it. It needs a new idea.
-- The Stinger must stay clearly better at rear fire than the basic rear gun every ship has.
+- The Stinger must stay clearly better at rear fire than the Railgun's small rear gun.
 
 ## Active weapons
 

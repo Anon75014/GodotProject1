@@ -1,10 +1,10 @@
 # Status
 
-Last updated: 22 December 2026
+Last updated: 23 December 2026
 
 Where the prototype stands. The rules and goals live in `PROTOTYPE.md`.
 
-The first version of the prototype is built and playable. After the first playtest, combat felt too slow, so `PROTOTYPE.md` describes new rules. **The build has them all except the rear guns (step 3).** One rule now differs: every ship flies at 80 units/s, instead of 70 / 90 / 80. `PROTOTYPE.md` still has the old speeds.
+The first version of the prototype is built and playable. After the first playtest, combat felt too slow, so `PROTOTYPE.md` describes new rules. **The build has them all, with weapon shapes (step 7) replacing the rear guns (step 3).** One rule differs: every ship flies at 80 units/s, instead of 70 / 90 / 80. `PROTOTYPE.md` still has the old speeds.
 
 ## Build order
 
@@ -19,10 +19,11 @@ The first version of the prototype is built and playable. After the first playte
 | Headless simulation | Done: `Simulations/run_simulation.gd` saves a CSV, `Simulations/analysis.ipynb` plots it |
 | Faster pace | Done (step 1), pace 1 confirmed |
 | Bulwark front gun and own-lane volley | Done (step 2), to be playtested |
-| Rear guns | To do (step 3) |
+| Rear guns | Dropped: replaced by weapon shapes |
 | Long-range exploding torpedoes | Done (step 4), to be playtested |
 | Free placement | Done (step 5), to be playtested |
 | HP arc and damage numbers | Done (step 6), to be playtested |
+| Weapon shapes | Done (step 7), to be playtested |
 
 ## What works now
 
@@ -52,7 +53,7 @@ The first version of the prototype is built and playable. After the first playte
 - Retry returns to setup with the exact same recruited/placed ships and selected fleet.
 
 **Data and visuals**
-- Stats are in `Custom_Ressources/PrototypeShipData.gd`. Each ship has a list of weapons, so adding one of an existing type (rear guns included) needs no combat code. `BATTLE_PACE` there multiplies all speeds and divides all reloads, in the game and in simulations.
+- Stats are in `Custom_Ressources/PrototypeShipData.gd`. Each ship has a list of weapons, so adding one of an existing type and shape needs no combat code. Shapes are in `Scenes/Battle/weapon_shape.gd`, used by both combat and the range display. `BATTLE_PACE` there multiplies all speeds and divides all reloads, in the game and in simulations.
 - Current ship roster is Railgun / Torpedo / Bulwark.
 - Player and enemy use different faction sprite paths.
 - Railgun shots and volleys charge, fire, then land. Bullets leave at once. Torpedoes are drawn at their real position. HP arcs, numbers and explosions wait for the hit; damage timing in combat is unchanged.
@@ -62,7 +63,7 @@ The first version of the prototype is built and playable. After the first playte
 
 ## Known problems
 
-- Before all ships shared one speed, Wall was hard to beat without rear guns: 2.6% of grid formations, against 6.4% expected with them.
+- Wall is hard to beat: about 3% of grid formations and 4% of free ones, nearly all with Torpedo ships.
 - Weapon readability is improved but still needs tuning per fleet.
 
 **To check**
@@ -74,11 +75,11 @@ Run after any change to combat rules or ship stats, from the project folder:
 
 `godot --headless --path . --script res://Tests/reference_fights.gd`
 
-The expected results for each step are in `PROTOTYPE.md`. The build is tested against step 4, except the two Bulwark duels, which stay at their step 2 result (105) until rear guns are added (85). Two fights were added to the original nine: B31 against B31, and T21 T31 against R31. Every fight and example solution is tested at battle pace 0.75, 1 and 1.25.
+The expected results for each step are in `PROTOTYPE.md`. The build is tested against the "Weapon shapes" column. Two fights were added to the original nine: B31 against B31, and T21 T31 against R31. Every fight and example solution is tested at battle pace 0.75, 1 and 1.25.
 
 If stats changed on purpose, update the expected results in the script and in `PROTOTYPE.md`.
 
-To watch one battle against each fleet, at normal speed:
+To watch one battle against each fleet, at normal speed, after seeing the range of each ship:
 
 `godot --path . --script res://Tests/watch_battles.gd`
 
@@ -96,15 +97,33 @@ One at a time, stopping after each for testing. After steps 1 to 5, run the refe
 
 1. ~~**Pace.**~~ Done. Pace 1 feels right.
 2. ~~**Bulwark.**~~ Built, waiting for a playtest.
-3. **Rear guns.** Skipped for now. Give every ship the short-range rear gun: one entry per ship in the ship data, then update the two Bulwark duels in the tests. The simulation already supports it.
+3. ~~**Rear guns.**~~ Dropped, replaced by weapon shapes.
 4. ~~**Torpedoes.**~~ Built, waiting for a playtest.
 5. ~~**Placement.**~~ Built, waiting for a playtest.
 6. ~~**Feedback.**~~ Built, waiting for a playtest.
-7. **Play all four fleets, then tune.** Fill in the playtest table. No stat has been tuned yet.
+7. ~~**Weapon shapes.**~~ Built, waiting for a playtest.
+8. **Play all four fleets, then tune.** Fill in the playtest table.
 
-Then, to discuss before building: a wider Railgun reach, and large battles of about 10 ships per side.
+Then, to discuss before building: large battles of about 10 ships per side.
 
 ## Balance baseline
+
+### Weapon shapes, before and after
+
+Share of formations that destroy every enemy. The same 3,000 formations per fleet were tested before and after.
+
+| Fleet | Grid before | Grid after | Free before | Free after |
+|---|---|---|---|---|
+| Snipers | 23.9% | 20.1% | 16.1% | 10.3% |
+| Wall | 1.3% | 3.1% | 1.2% | 4.2% |
+| Torpedoes | 15.3% | 10.2% | 6.1% | 11.5% |
+| Mixed | 32.4% | 32.4% | 21.4% | 29.4% |
+
+- **Bulwarks are still in 99% of wins against Snipers**, before and after. The wider Railgun reach did not change that.
+- **Torpedo ships are in 98 to 100% of wins against Wall and Torpedoes.**
+- Every fleet can be beaten by at least 3 ship combinations.
+
+### Older results, before weapon shapes
 
 From a separate throwaway simulation of the rules in `PROTOTYPE.md`, using 4 player ships on the old 5 x 3 grid. All 110,565 possible formations were tested at each step. The Godot simulation should give similar numbers.
 
@@ -169,4 +188,5 @@ Steps 1, 2, 4 and 5, **no rear guns, before all ships shared one speed**, sample
 - 2026-12-22: Battle pace stays at 1.
 - 2026-12-22: All ships move at the same speed and keep their formation. 80 units/s is a proposal.
 - 2026-12-22: Steps 2, 4 and 5 built together, before the rear guns.
+- 2026-12-23: Each weapon gets its own shape. This replaces the rear guns for every ship, and the Bulwark's volley no longer hits its own lane.
 - The exact numbers for these changes are proposals, to be tuned by playing.

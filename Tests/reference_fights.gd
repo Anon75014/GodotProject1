@@ -15,18 +15,17 @@ const TYPES := {"R": "Railgun", "T": "Torpedo", "B": "Bulwark"}
 const HP_TOLERANCE := 1.0
 
 # Player, enemy, expected HP of each player ship, expected HP of each enemy ship.
-# These are the step 4 results of PROTOTYPE.md, except the two Bulwark duels: they keep their
-# step 2 result (105) until ships get rear guns (85).
+# These are the "Weapon shapes" results of PROTOTYPE.md.
 const REFERENCE_FIGHTS := [
 	["R31", "T31", [70], [0]],
-	["T31", "B31", [20], [0]],
-	["T31", "B41", [20], [0]],
-	["B31", "R41", [133], [0]],
-	["B31", "R31", [133], [0]],
-	["B31", "B41", [105], [105]],
-	["B31", "B31", [105], [105]],
+	["T31", "B31", [5], [0]],
+	["T31", "B41", [45], [0]],
+	["B31", "R41", [150], [0]],
+	["B31", "R31", [112.5], [22]],
+	["B31", "B41", [120], [120]],
+	["B31", "B31", [176], [176]],
 	["R31", "R31", [0], [0]],
-	["B31 T32", "R21 R41", [88, 45], [0, 0]],
+	["B31 T32", "R21 R41", [100, 45], [0, 0]],
 	["T21 T31", "R21 R41", [0, 0], [70, 70]],
 	["T21 T31", "R31", [0, 0], [0]]
 ]
