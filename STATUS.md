@@ -6,6 +6,8 @@ Where the prototype stands. The rules and goals live in `PROTOTYPE.md`.
 
 The first version of the prototype is built and playable. After the first playtest, combat felt too slow, so `PROTOTYPE.md` describes new rules. **The build has them all, with weapon shapes (step 7) replacing the rear guns (step 3).**
 
+**Now:** the three ships are balanced against each other at 4 against 4. What is still unknown is how hard the enemy fleets are, and whether the fights are fun.
+
 ## Build order
 
 | Step | State |
@@ -31,6 +33,9 @@ The first version of the prototype is built and playable. After the first playte
 | Faster, wider Railgun | Done (step 12), to be playtested |
 | Weaker shield | Done (step 13), playtested |
 | Faster torpedoes | Done (step 14), to be playtested |
+| Difficulty of the eight enemy fleets | To do (steps 15 to 18) |
+| Large battles | To do (step 19) |
+| Subclasses | Later, after large battles |
 
 ## What works now
 
@@ -74,7 +79,8 @@ The first version of the prototype is built and playable. After the first playte
 
 ## Known problems
 
-- Railguns with Bulwarks are a bit too strong together (59% on average).
+- Railguns with Bulwarks are a bit too strong together (59% on average). To watch, not to fix yet.
+- Wins are costly: 36% of them lose 2 or 3 ships, and about 23% of battles are draws. This matters because losses will carry over between fights.
 - Weapon readability is improved but still needs tuning per fleet.
 
 **To check**
@@ -122,9 +128,47 @@ One at a time, stopping after each for testing. After steps 1 to 5, run the refe
 12. ~~**Faster Railguns.**~~ Built, waiting for a playtest.
 13. ~~**Weaker shield.**~~ Done.
 14. ~~**Faster torpedoes.**~~ Built, waiting for a playtest.
-15. **Play all eight fleets, then tune.** Fill in the playtest table.
+15. **Measure how hard each enemy fleet is.** Run the simulation with `-- --fleets` and show the results in the notebook. For each fleet: the share of formations that win, and the share that win losing at most one ship.
+16. **Play all eight fleets.** Up to five tries each. Fill in the table under Playtest plan.
+17. **Tune the enemy formations,** not the ships. Compare steps 15 and 16, change one fleet at a time, then run step 15 again. Proposed target: 15 to 25% of formations beat a normal fleet.
+18. **Check for fragile wins.** Move one ship by 25 units in winning formations and see how often the win is lost.
+19. **Large battles.** First the win matrix at 8 or 10 ships per side, then a few battles by hand.
 
-Then, to discuss before building: large battles of about 10 ships per side.
+Do not change the stats of the three ships during steps 15 to 18, unless a playtest shows a clear problem.
+
+Then, to discuss before building: subclasses, starting with Guardian against Reaver (see `PROTOTYPE.md`, To test later).
+
+## Playtest plan
+
+One row per enemy fleet. The first two columns come from step 15, the others from playing.
+
+| Enemy fleet | Formations that win | Win losing at most 1 ship | Tries before my first win | Ships lost in my best win | Did I know why I lost? | Did I want to retry? |
+|---|---|---|---|---|---|---|
+| 4 Railguns | | | | | | |
+| 4 Torpedo ships | | | | | | |
+| 4 Bulwarks | | | | | | |
+| 2 Bulwarks + 2 Railguns | | | | | | |
+| 2 Bulwarks + 2 Torpedo ships | | | | | | |
+| 1 Bulwark + 3 Railguns | | | | | | |
+| 2 Torpedo ships + 2 Railguns | | | | | | |
+| 2 Bulwarks + 1 Railgun + 1 Torpedo ship | | | | | | |
+
+**How to read it**
+
+| What you see | What to do |
+|---|---|
+| Few formations win, and it felt unfair | Make the formation easier |
+| Few formations win, but you found one and enjoyed it | Keep it, as a harder fight for later in a run |
+| Many formations win, and you won at the first try | Make the formation harder, or use it early in a run |
+| You lost without knowing why | Improve what the screen shows before changing numbers |
+| You win, but always lose 2 or 3 ships | Look for the ship that causes it, then try the formation wider or further back |
+
+**Also watch for**
+
+- Does moving one ship change the result in a way you expected?
+- Do you always use the same ships? The simulation says Railguns with Bulwarks are the safest choice.
+- Are torpedoes, volleys and damage numbers readable when all eight ships fire?
+- Does the end of a battle still drag?
 
 ## Balance baseline
 
@@ -181,6 +225,12 @@ Against the 14 other ship combinations, with 100 battles per pair. Target: every
 | 90 to 100% (almost decided) | 7 |
 
 - 11% of the matchups are almost decided before the battle starts, as before.
+- Most of these are Railguns with Bulwarks against a mixed fleet that has no Bulwark. For example, 3 Railguns + 1 Bulwark beat 1 Railgun + 3 Torpedo ships 95% of the time.
+
+### What these numbers do not say
+
+- **How hard the game is.** They compare fleets with each other, while a player sees the enemy and adapts. Steps 15 and 16 answer that.
+- **Whether it holds in large battles.** That is step 19.
 
 ## Playtest notes
 
@@ -228,4 +278,5 @@ Against the 14 other ship combinations, with 100 battles per pair. Target: every
 - 2026-12-23: Railgun reload goes up to 1.4 s and its cone back to 30 degrees, because 1.25 s and 35 degrees were too strong.
 - 2026-12-23: The Torpedo ship's shield goes from 60 to 25, because 4 Torpedo ships were too strong for a fleet of a single ship type.
 - 2026-12-23: Torpedo reload goes from 1.25 to 1.1 s, because Bulwarks were a bit too strong. Lower Bulwark HP was rejected: two torpedoes would still be needed.
+- 2026-12-23: The three ships look balanced. Next come the enemy fleets, then large battles, then subclasses. The order is a proposal.
 - The exact numbers for these changes are proposals, to be tuned by playing.

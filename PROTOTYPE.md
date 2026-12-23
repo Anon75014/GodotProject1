@@ -39,7 +39,7 @@ The same combat code can run thousands of battles without graphics, so ship and 
 
 ## Ships
 
-All numbers are starting values, meant to be tuned.
+These numbers are balanced at 4 ships against 4 (see `STATUS.md`). Before changing them, change the enemy formations.
 
 | | Railgun | Torpedo ship | Bulwark |
 |---|---|---|---|
@@ -69,13 +69,14 @@ All numbers are starting values, meant to be tuned.
 
 These shapes replace the 150-unit sideways reach of every weapon, and the rear gun that all three ships were going to get.
 
-### What changes at each step
+### How the rules got here
 
-Steps 1 to 6 describe the rules before weapon shapes. The tables above include every step.
+All of these steps are built, except step 3, which step 7 replaced. Steps 1 to 6 describe the rules before weapon shapes. The tables above include every step.
 
-| Step | Change from the current build |
+| Step | Change |
 |---|---|
 | 1. Pace | Speeds 35 / 45 / 40 become 70 / 90 / 80. Railgun and Torpedo reloads go from 3 s to 1.5 s. |
+| 1b. Same speed | Every ship moves at 80. |
 | 2. Bulwark | Gains the light front gun. Its volley also hits enemies in its own lane. |
 | 3. Rear guns | All ships gain the rear gun. |
 | 4. Torpedoes | Range 300 becomes 500. Torpedoes take time to arrive and explode. Torpedo ship HP goes from 90 to 45. |
@@ -104,13 +105,11 @@ Steps 1 to 6 describe the rules before weapon shapes. The tables above include e
 
 Units are simulation distances, not screen pixels. Combat always uses units. The display converts them to pixels with **one scale factor** for the whole field, during both setup and battle. Changing the screen size must never change the result of a fight.
 
-Two ships starting on the front lines meet after roughly 5.5 to 7 seconds. Two facing Railguns first fire after about 2.5 s; a front-line Bulwark facing an enemy fires after less than 1 s.
+Two ships starting on the front lines meet after about 6 seconds. Two facing Railguns first fire after about 2.2 s; a front-line Bulwark facing an enemy fires after less than 1 s.
 
 ### Placement
 
-**Until step 5**, ships use the existing grid: 5 columns centered at 75, 225, 375, 525 and 675 units from the left. The player has 3 rows and the enemy 2, each 110 units behind the previous one. Row 1 is on the front line.
-
-**From step 5**, there is no visible grid:
+There is no grid:
 
 - A ship can be dropped anywhere in the player's zone: the full width of the field, from the front line to 220 units behind it.
 - Positions snap to invisible steps of 25 units.
@@ -118,7 +117,9 @@ Two ships starting on the front lines meet after roughly 5.5 to 7 seconds. Two f
 - Ship centers must stay at least 50 units from the side edges.
 - While a ship is dragged or selected, its attack range appears at low opacity: the exact shape of each weapon, fainter for weak guns.
 - Enemies that will cross one of these shapes if both ships survive are highlighted.
-- Enemy fleets keep their current positions, written as coordinates.
+- Enemy fleets are written as coordinates.
+
+The reference fights still use positions of the **former grid**: 5 columns centered at 75, 225, 375, 525 and 675 units from the left, and rows 110 units apart. Row 1 is on the front line.
 
 ## Combat rules
 
@@ -129,7 +130,7 @@ A weapon can hit an enemy whose center is inside its shape.
 3. Weapons on the same ship reload separately and can fire at the same time.
 4. The first shot fires as soon as a target is in range.
 5. The Railgun, small gun and light gun hit instantly in the simulation.
-6. **Torpedoes** (from step 4) travel at 400 units/s and follow their target. If the target is gone, the torpedo explodes at its last position. A torpedo already launched still explodes if its ship dies.
+6. **Torpedoes** travel at 400 units/s and follow their target. If the target is gone, the torpedo explodes at its last position. A torpedo already launched still explodes if its ship dies.
 7. **A torpedo explosion** deals 75 to its target and 40 to every other enemy within 120 units of it. It ignores armor and never hurts allies.
 8. Frontal armor reduces damage until the two ships are level, except from weapons that ignore it.
 9. **A shield** absorbs damage before HP. The hit that breaks it is fully absorbed: nothing carries over to HP. A broken shield does not come back during the battle. Armor does not protect a shield. The Railgun does double damage to shields, torpedoes and their explosions half.
@@ -217,6 +218,8 @@ The example solutions destroy every enemy, sometimes losing a ship.
 
 Letting an enemy escape is a partial success, not a defeat.
 
+When a fleet is too easy or too hard, change its formation before any ship's stats. A stat changes every fight at once.
+
 ## Simulation
 
 Runs in Godot without graphics, using the same combat code and ship data as the demo.
@@ -266,7 +269,14 @@ Report:
 - the average win rate of each ship combination, split by how it won: wipeout, clear, close or pyrrhic
 - how many matchups are almost decided by the choice of ships
 
-An option runs the same formations against the enemy fleets of the game instead, to check how hard each one is.
+An option runs the same formations against the enemy fleets of the game instead, to check how hard each one is. For each enemy fleet, report:
+
+- the share of formations that win
+- the share that win and lose at most one ship
+- which ship combinations win most often
+- how often each ship type appears in winning formations
+
+**Fragile wins.** Take formations that win, move one ship by one step (25 units) in each direction, and run them again. Report how often the win is lost. If it happens often, results will feel random to the player.
 
 ### Balance targets
 
@@ -278,19 +288,52 @@ First guesses, to be adjusted after playing:
 - The best fleets do not all rely on the same ship.
 - Between mixed fleets, few battles are almost decided before they start.
 
+For the enemy fleets, proposed and not confirmed:
+
+- 15 to 25% of likely formations beat a normal fleet. Easier fleets can come first, harder ones later.
+- Every fleet can also be beaten while losing at most one ship, because losses will carry over between fights.
+- Every fleet can be beaten by at least three different ship combinations.
+
 Simulation finds broken numbers. It does not tell us whether a fight is fun or readable; only playing does.
 
 ## To test later
 
 Not part of the current steps. Ask before building.
 
-- **Large battles**, up to about 10 ships per side, with new enemy fleets.
+### Large battles
+
+Up to about 10 ships per side, with new enemy fleets. Run the same win matrix at 8 or 10 ships, on a fixed sample of ship combinations, since there are too many to test them all. Check:
+
+- whether the triangle and the 30 to 70% range still hold, because explosions and focused fire count for more
+- whether battles stay readable, and whether placing 10 ships is fun or a chore
+
+### Subclasses
+
+Each ship will choose between three branches: Veteran, or one of two subclasses. They are described in `DESIGN.md`, where names and effects are still proposals.
+
+Test one pair at a time, starting with **Guardian against Reaver**: the clearest contrast, and the first test of a support ship. The open rule questions in `DESIGN.md` need an answer first.
+
+For each branch, all at the same level:
+
+1. **Same fleet, one ship changed.** Replace one ship with each of its three branches and compare win rates. All three should beat the base ship.
+2. **A reason to exist.** Each branch should be the best choice in some fleets. Veteran should not be the best choice in most of them.
+3. **The triangle still holds.** Each branch still beats the type its class counters, and still loses to the type that counters it.
+4. **Placement changes.** The best positions for a subclass should differ from those of the base ship.
+
+| Branch | Should do well | Should struggle |
+|---|---|---|
+| Reaver | Between two enemy ships | Against Torpedo ships, or with nobody beside it |
+| Guardian | With allies close to it | Alone, or when explosions hit its tight group |
+| Lancer | Against a few valuable ships | Against drones and many small ships |
+| Flak | Against tight groups and drones | Against a few spread-out ships |
+| Siege | Against Bulwarks close together | Against shields and spread-out ships |
+| Carrier | In front of ships that need time to fire | Against Flak |
 
 ## Out of scope
 
-XP, scrap, shops, recruitment between battles, reserve ships, repairs, upgrades (including ships that explode when destroyed), active weapons, returning enemies, separate rear armor values, drones, shields that recharge or protect other ships, further ship types, final art and sound. The existing map can stay as a way into a battle but gets no new features.
+XP, scrap, shops, levels and subclasses (see To test later), recruitment between battles, reserve ships, repairs, upgrades, kamikaze ships, active weapons, returning enemies, separate rear armor values, drones, shields that recharge or protect other ships, further ship types, final art and sound. The existing map can stay as a way into a battle but gets no new features.
 
-New ship types come after these three are balanced and fun.
+Subclasses and new ship types come after these three are balanced and fun, in small and large battles.
 
 ## Instructions for the coding agent
 
