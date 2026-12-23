@@ -31,12 +31,14 @@ What makes it different: **fleets cross**, so passing beside an enemy matters as
 
 - The player's fleet flies up the screen, the enemy's flies down. Combat is automatic. [Decided]
 - All ships fly straight at constant speed. Circling and chasing were considered and dropped for now. [Decided]
+- Each ship type fires first at the type it counters, when one is in range. [Decided] This keeps a Bulwark in front from absorbing every Railgun shot.
+- A shield absorbs damage before HP, and the hit that breaks it does nothing more. [Decided] Railguns break shields but are weak against armor. Torpedoes ignore armor but are weak against shields. [Decided]
 - Ships never collide. When they overlap, one passes above the other. This is visual only. [Decided]
 - Combat ends when every ship is destroyed or has left the field. [Proposed]
 - Each weapon covers its own shape, so where a ship can fire depends on the ship. [Decided] Shapes: cone, circle in front, line, side arcs.
 - Only the Railgun can fire behind it, with a weak gun. Frontal armor does not help once two ships are level or have passed each other. [Proposed]
 - Front, side and rear armor can differ. [Proposed]
-- Torpedoes have a long range and explode. [Decided] The explosion also damages nearby enemies, which punishes tight groups. [Proposed]
+- Torpedoes have a medium range and explode. [Decided] The explosion also damages nearby enemies, which punishes tight groups. [Proposed]
 - Damage appears as small numbers above the ship that was hit. [To test]
 - HP is an arc behind the ship, shown once it is damaged. [To test]
 
@@ -53,14 +55,14 @@ A battle has three phases: **approach**, **crossing**, **aftermath**.
 
 Core triangle: snipers beat breakers, breakers beat armored ships, armored ships beat snipers. [Decided]
 
-The former tank and crosser roles are combined in the Bulwark: heavy front armor, a weak long-range front gun, and a volley on each side that hits what it passes. A ship straight ahead only faces the front gun. [Decided]
+The former tank and crosser roles are combined in the Bulwark: heavy front armor, a weak long-range front gun, and a volley on each side that hits what it passes. A ship exactly straight ahead only faces the front gun. [Decided]
 
 | Family | Ship | Idea |
 |---|---|---|
-| Snipers (approach) | Railgun | Slow, heavy shot; pierces shields |
+| Snipers (approach) | Railgun | Slow, heavy shot; breaks shields, weak against armor |
 | | Missile ship | Salvo flies over the front line |
 | | Flak cannon | Long-range area damage; clears drones |
-| Breakers (medium range) | Torpedo ship | Fragile; long-range torpedoes explode and ignore armor |
+| Breakers (medium range) | Torpedo ship | Fragile hull behind a shield; torpedoes explode and ignore armor, but are weak against shields |
 | Armored (crossing) | Bulwark | Heavy front armor; weak long-range gun; volley at each enemy it passes on either side |
 | Support (protection) | Carrier | Launches drones that absorb shots and intercept missiles |
 | | Aegis | Shield over itself and its neighbors |

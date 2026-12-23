@@ -5,9 +5,10 @@ extends Node2D
 #
 # Ships are display dictionaries; only "type", "side" and "shown_pos" are read.
 
-signal shot_landed(target: Dictionary, damage: float)
+signal shot_landed(target: Dictionary, hit: RefCounted)
 
 const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd")
+const WeaponShape = preload("res://Scenes/Battle/weapon_shape.gd")
 
 const CHARGE_TIME := 0.22
 const BEAM_GROW_TIME := 0.04
@@ -20,6 +21,8 @@ const NUMBER_RISE := 46.0
 const NUMBER_SIZES := Vector2(13, 34)
 const NUMBER_MAX_DAMAGE := 100.0
 const WAVE_TIME := 0.1
+const VOLLEY_TIME := 0.35
+const VOLLEY_START := 28.0 # From the center of the ship to its side guns.
 const IMPACT_TIME := 0.15
 const EXPLOSION_FPS := 12.0
 const ANIMATION_FPS := 15.0
@@ -32,6 +35,7 @@ var unit_to_screen: Callable
 var shots: Array = []
 var impacts: Array = []
 var blasts: Array = []
+var volleys: Array = []
 var numbers: Array = []
 var torpedoes: Array = [] # The torpedoes in flight, from the simulation.
 var explosions: Array = []
@@ -39,28 +43,37 @@ var explosions: Array = []
 var textures: Dictionary = {}
 
 
-# look: "beam", "wave" or "bullet", from the weapon data.
-func fire(source: Dictionary, target: Dictionary, look: String, damage: float) -> void:
+# hit: from the simulation. Its weapon's look is "beam", "wave" or "bullet".
+func fire(source: Dictionary, target: Dictionary, hit: RefCounted) -> void:
+	var look: String = hit.weapon.look
 	shots.append({
-		"source": source, "target": target, "look": look, "damage": damage,
+		"source": source, "target": target, "look": look, "hit": hit,
 		"charge": 0.0 if look == "bullet" else CHARGE_TIME, "elapsed": 0.0, "travel": -1.0, "landed": false
 	})
+	# One volley covers both sides, however many enemies it hits at that moment.
+	if look == "wave" and not volleys.any(func(v): return is_same(v["source"], source) and v["elapsed"] == 0.0):
+		volleys.append({"source": source, "shape": hit.weapon.shape, "elapsed": 0.0})
 
 
 # Torpedo explosion, as wide as its damage area. Position and radius in units.
 func blast(at: Vector2, radius: float, side: String) -> void:
 	var center: Vector2 = unit_to_screen.call(at)
 	var edge: Vector2 = unit_to_screen.call(at + Vector2(radius, 0))
-	blasts.append({"at": center, "radius": edge.x - center.x, "color": PrototypeShipData.SHOT_COLORS[side], "sides_only": false, "elapsed": 0.0})
+	blasts.append({"at": center, "radius": edge.x - center.x, "color": PrototypeShipData.SHOT_COLORS[side], "elapsed": 0.0})
 
 
-# A damage number that floats up from the ship. Close hits on one ship are spread sideways.
-func show_damage(ship: Dictionary, damage: float) -> void:
+func break_shield(ship: Dictionary) -> void:
+	impacts.append({"at": _screen_pos(ship), "color": PrototypeShipData.SHIELD_COLOR, "size": 2.5, "elapsed": 0.0})
+
+
+# A damage number that floats up from the ship, blue when the shield took it.
+# Close hits on one ship are spread sideways.
+func show_damage(ship: Dictionary, damage: float, on_shield: bool) -> void:
 	var recent = numbers.filter(func(n): return is_same(n["ship"], ship) and n["elapsed"] < NUMBER_TIME * 0.4)
 	var slot = 0
 	while recent.any(func(n): return n["slot"] == slot):
 		slot += 1
-	numbers.append({"ship": ship, "damage": damage, "slot": slot, "elapsed": 0.0})
+	numbers.append({"ship": ship, "damage": damage, "on_shield": on_shield, "slot": slot, "elapsed": 0.0})
 
 
 # True while a ship still has a shot to release, so it is not shown exploding before.
@@ -76,6 +89,7 @@ func clear() -> void:
 	shots.clear()
 	impacts.clear()
 	blasts.clear()
+	volleys.clear()
 	numbers.clear()
 	torpedoes = []
 	explosions.clear()
@@ -87,18 +101,17 @@ func advance(delta: float) -> void:
 		shot["elapsed"] += delta
 		if shot["travel"] < 0.0 and shot["elapsed"] >= shot["charge"]:
 			shot["travel"] = _travel_time(shot)
-			if shot["look"] == "wave": # The volley bursts on both sides of the ship.
-				blasts.append({"at": _screen_pos(shot["source"]), "radius": 80.0, "color": _color(shot["source"]), "sides_only": true, "elapsed": 0.0})
 		if not shot["landed"] and shot["elapsed"] >= shot["charge"] + maxf(shot["travel"], 0.0):
 			shot["landed"] = true
 			impacts.append({"at": _target_point(shot), "color": _color(shot["source"]), "size": 0.4 if shot["look"] == "bullet" else 1.0, "elapsed": 0.0})
-			shot_landed.emit(shot["target"], shot["damage"])
-	for effect in impacts + blasts + explosions + numbers:
+			shot_landed.emit(shot["target"], shot["hit"])
+	for effect in impacts + blasts + volleys + explosions + numbers:
 		effect["elapsed"] += delta
 
 	shots = shots.filter(func(s): return not s["landed"] or (s["look"] == "beam" and s["elapsed"] < s["charge"] + BEAM_TIME))
 	impacts = impacts.filter(func(e): return e["elapsed"] < IMPACT_TIME)
 	blasts = blasts.filter(func(e): return e["elapsed"] < BLAST_TIME)
+	volleys = volleys.filter(func(v): return v["elapsed"] < CHARGE_TIME + VOLLEY_TIME)
 	numbers = numbers.filter(func(e): return e["elapsed"] < NUMBER_TIME)
 	explosions = explosions.filter(func(e): return _explosion_frame(e) < _explosion_frame_count(e))
 	queue_redraw()
@@ -109,17 +122,19 @@ func _draw() -> void:
 		_draw_explosion(explosion)
 	for item in blasts:
 		_draw_blast(item)
+	for volley in volleys:
+		_draw_volley(volley)
 	for torpedo in torpedoes:
 		_draw_torpedo(torpedo)
 	for shot in shots:
+		if shot["look"] == "wave":
+			continue # Drawn once for both sides, by _draw_volley().
 		if shot["elapsed"] < shot["charge"]:
-			_draw_charge(shot)
+			_draw_charge(_source_point(shot), shot["elapsed"] / shot["charge"], _color(shot["source"]))
 		else:
 			match shot["look"]:
 				"beam":
 					_draw_beam(shot)
-				"wave":
-					_draw_moving_sprite(shot, "wave", 1.5)
 				"bullet":
 					_draw_moving_sprite(shot, "bullet", 2.0)
 	for impact in impacts:
@@ -141,6 +156,8 @@ func _draw_number(number: Dictionary) -> void:
 	var at = _screen_pos(number["ship"]) + Vector2(side_step - 60.0, -14.0 - rise)
 	var alpha = clampf((1.0 - t) * 2.5, 0.0, 1.0)
 	var color = Color(1.0, 0.55, 0.5, alpha) if number["ship"]["side"] == "player" else Color(1, 1, 1, alpha)
+	if number["on_shield"]:
+		color = Color(PrototypeShipData.SHIELD_COLOR, alpha)
 	var text = str(roundi(number["damage"]))
 	var font = ThemeDB.fallback_font
 	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, 120.0, font_size, 6, Color(0, 0, 0, alpha * 0.9))
@@ -151,14 +168,35 @@ func _draw_blast(item: Dictionary) -> void:
 	var t = item["elapsed"] / BLAST_TIME
 	var radius = item["radius"] * (1.0 - pow(1.0 - t, 3.0)) # Fast at first, then slows down.
 	var fade = 1.0 - t
-	if item["sides_only"]:
-		draw_arc(item["at"], radius, -PI * 0.25, PI * 0.25, 24, Color(item["color"], fade), 4.0)
-		draw_arc(item["at"], radius, PI * 0.75, PI * 1.25, 24, Color(item["color"], fade), 4.0)
-	else:
-		draw_circle(item["at"], radius, Color(1.0, 0.5, 0.15, 0.45 * fade))
-		draw_circle(item["at"], radius * 0.6, Color(1.0, 0.85, 0.5, 0.6 * fade))
-		draw_circle(item["at"], radius * 0.3, Color(1, 1, 1, 0.8 * fade))
-		draw_arc(item["at"], radius, 0.0, TAU, 48, Color(item["color"], fade), 3.0)
+	draw_circle(item["at"], radius, Color(1.0, 0.5, 0.15, 0.45 * fade))
+	draw_circle(item["at"], radius * 0.6, Color(1.0, 0.85, 0.5, 0.6 * fade))
+	draw_circle(item["at"], radius * 0.3, Color(1, 1, 1, 0.8 * fade))
+	draw_arc(item["at"], radius, 0.0, TAU, 48, Color(item["color"], fade), 3.0)
+
+
+# Both side arcs light up over the exact area they hit, with a wave crossing each.
+func _draw_volley(volley: Dictionary) -> void:
+	var source: Dictionary = volley["source"]
+	var color = _color(source)
+	var at = _screen_pos(source)
+	if volley["elapsed"] < CHARGE_TIME:
+		for direction in [Vector2.LEFT, Vector2.RIGHT]:
+			_draw_charge(at + (direction * VOLLEY_START), volley["elapsed"] / CHARGE_TIME, color)
+		return
+	var elapsed = volley["elapsed"] - CHARGE_TIME
+	var fade = 1.0 - (elapsed / VOLLEY_TIME)
+	for outline in WeaponShape.outlines(volley["shape"]):
+		var area = PackedVector2Array()
+		for point in outline:
+			area.append(_offset_pos(source, point))
+		draw_colored_polygon(area, Color(color, 0.4 * fade))
+		area.append(area[0])
+		draw_polyline(area, Color(color, fade), 3.0)
+	if elapsed < WAVE_TIME * 1.5:
+		var reach = _offset_pos(source, Vector2(WeaponShape.max_side(volley["shape"]), 0)).x - at.x
+		for direction in [Vector2.LEFT, Vector2.RIGHT]:
+			var distance = lerpf(VOLLEY_START, reach, elapsed / (WAVE_TIME * 1.5))
+			_draw_sprite("wave", source["side"], at + (direction * distance), direction, 2.0, elapsed)
 
 
 func _draw_torpedo(torpedo) -> void:
@@ -173,10 +211,7 @@ func _draw_torpedo(torpedo) -> void:
 
 
 # Sparks converge on a growing ball of energy at the weapon.
-func _draw_charge(shot: Dictionary) -> void:
-	var t = shot["elapsed"] / shot["charge"]
-	var at = _source_point(shot)
-	var color = _color(shot["source"])
+func _draw_charge(at: Vector2, t: float, color: Color) -> void:
 	for i in range(6):
 		var direction = Vector2.from_angle((TAU * i / 6.0) + (t * 2.0))
 		draw_circle(at + (direction * 24.0 * (1.0 - t)), 2.0, Color(color, 0.4 + (0.6 * t)))
@@ -264,8 +299,6 @@ func _travel_time(shot: Dictionary) -> float:
 func _source_point(shot: Dictionary) -> Vector2:
 	var source: Dictionary = shot["source"]
 	var at = _screen_pos(source)
-	if shot["look"] == "wave":
-		return at + Vector2(signf(_screen_pos(shot["target"]).x - at.x) * 28.0, 0)
 	if shot["look"] == "bullet": # Small guns turn towards their target.
 		return at + (at.direction_to(_screen_pos(shot["target"])) * MUZZLE_DISTANCE)
 	var forward = 1.0 if source["side"] == "enemy" else -1.0
@@ -284,6 +317,11 @@ func _beam_offset(shot: Dictionary) -> float:
 
 func _screen_pos(ship: Dictionary) -> Vector2:
 	return unit_to_screen.call(ship["shown_pos"])
+
+
+# A point around a ship, in units.
+func _offset_pos(ship: Dictionary, offset: Vector2) -> Vector2:
+	return unit_to_screen.call(ship["shown_pos"] + offset)
 
 
 func _color(ship: Dictionary) -> Color:

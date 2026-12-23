@@ -11,11 +11,15 @@ const SHIP_SPEED := 80.0
 # Weapon types: "gun" hits instantly, "torpedo" flies to its target then explodes, "volley" hits
 # each enemy once when passing it. "reach" is the sideways distance, center to center.
 # A gun with "rear": true fires at enemies behind the ship. "look" only matters for display.
+# "priority" is the ship type its weapons target first, when one is in range.
+# "shield" absorbs damage before HP. The hit that breaks it is fully absorbed, and it does not recharge.
+# "shield_multiplier" on a weapon: how much of its damage counts against shields (1 if not given).
 const SHIP_STATS := {
 	"Railgun": {
-		"hp": 70.0,
+		"hp": 80.0,
+		"priority": "Torpedo",
 		"weapons": [
-			{"type": "gun", "look": "beam", "damage": 45.0, "reload": 1.5, "shape": {"type": "cone", "angle": 25.0, "range": 650.0}},
+			{"type": "gun", "look": "beam", "damage": 45.0, "shield_multiplier": 2.0, "reload": 1.5, "shape": {"type": "cone", "angle": 25.0, "range": 650.0}},
 			{"type": "gun", "look": "bullet", "damage": 10.0, "reload": 1.0, "minor": true, "shape": {"type": "side_rear", "angle": 25.0, "range": 250.0}}
 		],
 		"player_texture": "res://Assets/Kla'ed/Base/PNGs/Kla'ed - Battlecruiser - Base.png",
@@ -27,8 +31,10 @@ const SHIP_STATS := {
 	},
 	"Torpedo": {
 		"hp": 45.0,
+		"shield": 60.0,
+		"priority": "Bulwark",
 		"weapons": [
-			{"type": "torpedo", "look": "torpedo", "damage": 100.0, "reload": 1.5, "shape": {"type": "circle", "radius": 250.0}, "ignores_front_armor": true, "speed": 400.0, "splash_damage": 40.0, "splash_radius": 120.0}
+			{"type": "torpedo", "look": "torpedo", "damage": 75.0, "shield_multiplier": 0.5, "reload": 1.25, "shape": {"type": "circle", "radius": 200.0}, "ignores_front_armor": true, "speed": 400.0, "splash_damage": 40.0, "splash_radius": 120.0}
 		],
 		"player_texture": "res://Assets/Kla'ed/Base/PNGs/Kla'ed - Torpedo Ship - Base.png",
 		"enemy_texture": "res://Assets/Nautolan/Designs - Base/PNGs/Nautolan Ship - Torpedo Ship.png",
@@ -38,11 +44,12 @@ const SHIP_STATS := {
 		"tint": Color(1.0, 0.78, 0.75, 1.0)
 	},
 	"Bulwark": {
-		"hp": 200.0,
+		"hp": 150.0,
+		"priority": "Railgun",
 		"front_armor_multiplier": 0.5,
 		"weapons": [
-			{"type": "gun", "look": "bullet", "damage": 8.0, "reload": 1.0, "minor": true, "shape": {"type": "line", "half_width": 50.0, "range": 900.0}},
-			{"type": "volley", "look": "wave", "damage": 80.0, "shape": {"type": "broadside", "angle": 45.0, "range": 175.0, "gap": 50.0}, "ignores_front_armor": true}
+			{"type": "gun", "look": "bullet", "damage": 5.0, "reload": 1.0, "minor": true, "shape": {"type": "line", "half_width": 50.0, "range": 900.0}},
+			{"type": "volley", "look": "wave", "damage": 80.0, "shape": {"type": "broadside", "angle": 30.0, "range": 175.0}, "ignores_front_armor": true}
 		],
 		"player_texture": "res://Assets/Kla'ed/Base/PNGs/Kla'ed - Dreadnought - Base.png",
 		"enemy_texture": "res://Assets/Nautolan/Designs - Base/PNGs/Nautolan Ship - Dreadnought - Base.png",
@@ -77,12 +84,16 @@ const SHIP_ANIMATIONS := {
 		"player": {
 			"weapon_sheet": "res://Assets/Kla'ed/Weapons/PNGs/Kla'ed - Torpedo Ship - Weapons.png",
 			"launch_frames": [4, 6, 8, 10, 12, 14],
+			"shield_sheet": "res://Assets/Kla'ed/Shield/PNGs/Kla'ed - Torpedo Ship - Shield.png",
+			"shield_unfold": [1, 8],
 			"destruction_sheet": "res://Assets/Kla'ed/Destruction/PNGs/Kla'ed - Torpedo Ship - Destruction.png",
 			"destruction_start": 2
 		},
 		"enemy": {
 			"weapon_sheet": "res://Assets/Nautolan/Weapons/PNGs/Nautolan Ship - Torpedo Ship - Weapons.png",
 			"launch_frames": [3, 5, 7, 9, 12, 14],
+			"shield_sheet": "res://Assets/Nautolan/Shields/PNGs/Nautolan Ship - Torpedo Ship - Shield.png",
+			"shield_unfold": [1, 6],
 			"destruction_sheet": "res://Assets/Nautolan/Destruction/PNGs/Nautolan Ship - Torpedo Ship.png",
 			"destruction_start": 1
 		}
@@ -123,6 +134,8 @@ const PROJECTILES := {
 		"enemy": {"texture": "res://Assets/Nautolan/Weapon Effects - Projectiles/PNGs/Nautolan - Wave.png", "frames": 6}
 	}
 }
+
+const SHIELD_COLOR := Color(0.45, 0.85, 1.0)
 
 # Glow of charges, beams and impacts.
 const SHOT_COLORS := {

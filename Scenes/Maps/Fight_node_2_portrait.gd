@@ -15,7 +15,7 @@ const ZONE_PADDING := 55.0
 # How far from a ship's center a touch still picks it up.
 const PICK_DISTANCE := 60.0
 # Time between the moment no more shots are possible and the result screen.
-const END_DELAY := 2.5
+const END_DELAY := 1.0
 
 const TOP_BAR_HEIGHT := 50.0
 const TRAY_HEIGHT := 170.0
@@ -547,7 +547,7 @@ func _add_combat_ship(side: String, ship_type: String, place: Vector2) -> void:
 	view.setup(ship_type, side)
 	combat_layer.add_child(view)
 
-	# shown_pos and shown_hp lag behind the simulation until shots visibly land.
+	# shown_pos, shown_hp and shown_shield lag behind the simulation until shots visibly land.
 	displays.append({
 		"ship": ship,
 		"type": ship_type,
@@ -555,6 +555,7 @@ func _add_combat_ship(side: String, ship_type: String, place: Vector2) -> void:
 		"node": view,
 		"shown_pos": Vector2(ship.x, ship.y),
 		"shown_hp": ship.hp,
+		"shown_shield": ship.shield,
 		"exploded": false
 	})
 
@@ -565,14 +566,14 @@ func _step_combat() -> void:
 		var source = displays[hit.source.id]
 		if hit.weapon.look != "bullet":
 			source["node"].play_fire(BattleEffects.CHARGE_TIME)
-		effects.fire(source, displays[hit.target.id], hit.weapon.look, hit.damage)
+		effects.fire(source, displays[hit.target.id], hit)
 	for torpedo in sim.launches:
 		displays[torpedo.source.id]["node"].play_fire(BattleEffects.CHARGE_TIME)
 	for explosion in sim.explosions:
 		var torpedo = explosion.torpedo
 		effects.blast(Vector2(torpedo.x, torpedo.y), torpedo.weapon.splash_radius, "player" if torpedo.source.is_player else "enemy")
 		for hit in explosion.hits:
-			_on_shot_landed(displays[hit.target.id], hit.damage)
+			_on_shot_landed(displays[hit.target.id], hit)
 	effects.torpedoes = sim.torpedoes
 
 	# Survivors keep flying for a moment so the player can see how it ended.
@@ -607,10 +608,17 @@ func _update_displays(delta: float) -> void:
 		d["node"].global_position = _unit_to_screen(d["shown_pos"])
 
 
-func _on_shot_landed(target: Dictionary, damage: float) -> void:
-	target["shown_hp"] -= damage
-	target["node"].set_hp_ratio(target["shown_hp"] / target["ship"].max_hp)
-	effects.show_damage(target, damage)
+func _on_shot_landed(target: Dictionary, hit: CombatSim.Hit) -> void:
+	if hit.shield_damage > 0.0:
+		target["shown_shield"] -= hit.shield_damage
+		target["node"].set_shield_ratio(target["shown_shield"] / target["ship"].max_shield)
+		if target["shown_shield"] <= 0.0:
+			effects.break_shield(target)
+		effects.show_damage(target, hit.shield_damage, true)
+	else:
+		target["shown_hp"] -= hit.damage
+		target["node"].set_hp_ratio(target["shown_hp"] / target["ship"].max_hp)
+		effects.show_damage(target, hit.damage, false)
 
 
 func _draw_panels() -> void:

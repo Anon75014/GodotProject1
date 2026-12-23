@@ -8,13 +8,13 @@ const CombatSim = preload("res://Scenes/Battle/combat_sim.gd")
 const TYPES := {"R": "Railgun", "T": "Torpedo", "B": "Bulwark"}
 const BATTLES := {
 	"4 Railguns": "B150:0 B350:0 B550:0 R350:100",
-	"4 Torpedo ships": "B100:25 B200:25 R450:150 R700:150",
-	"4 Bulwarks": "T225:0 T375:0 T525:0 T675:0",
-	"2 Bulwarks + 2 Railguns behind": "B175:25 B575:25 T200:125 T450:125",
-	"2 Bulwarks + 2 Torpedo ships behind": "B625:25 T100:125 T400:125 T700:125",
-	"1 Bulwark + 3 Railguns behind": "B75:0 B375:0 B675:0 T425:100",
-	"2 Torpedo ships + 2 Railguns behind": "B175:50 B575:50 R150:150 R400:150",
-	"2 Bulwarks + 1 Railgun + 1 Torpedo ship behind": "B150:25 B300:25 R50:175 T450:175"
+	"4 Torpedo ships": "R50:0 R250:0 R450:0 R650:0",
+	"4 Bulwarks": "T200:25 T350:25 T500:25 T650:25",
+	"2 Bulwarks + 2 Railguns behind": "B450:25 B650:25 R125:125 T225:125",
+	"2 Bulwarks + 2 Torpedo ships behind": "T225:50 T525:50 R100:150 R400:150",
+	"1 Bulwark + 3 Railguns behind": "B325:25 B425:25 T325:125 R550:125",
+	"2 Torpedo ships + 2 Railguns behind": "B700:50 R100:175 R275:175 R450:175",
+	"2 Bulwarks + 1 Railgun + 1 Torpedo ship behind": "B300:0 T125:125 R325:125 T525:125"
 }
 const RANGE_TIME := 1.5 # How long the range of each ship is shown before the battle.
 const RESULT_TIME := 3.0

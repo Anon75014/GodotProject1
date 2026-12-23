@@ -11,8 +11,8 @@ extends RefCounted
 #   cone        a circle arc ahead:                  angle (either side of straight ahead), range
 #   side_rear   the rest of the circle:              angle (left uncovered ahead), range
 #   circle      a circle touching the ship's nose:   radius
-#   broadside   an arc on each side of the ship:     angle (either side of sideways), range,
-#                                                    gap (nothing closer sideways than this is hit)
+#   broadside   an arc on each side of the ship:     angle (either side of sideways), range
+#               (an enemy exactly straight ahead is in neither)
 
 const NOTHING := Vector2(1.0, -1.0)
 const OUTLINE_STEPS := 24
@@ -35,7 +35,7 @@ static func span(shape: Dictionary, side: float) -> Vector2:
 			var half := _chord(shape["radius"], side)
 			return Vector2(shape["radius"] - half, shape["radius"] + half)
 		"broadside":
-			if side <= shape["gap"]:
+			if side <= 0.0:
 				return NOTHING
 			var half := minf(_chord(shape["range"], side), side * tan(deg_to_rad(shape["angle"])))
 			return Vector2(-half, half)
@@ -77,15 +77,15 @@ static func outlines(shape: Dictionary) -> Array[PackedVector2Array]:
 
 
 static func _outline(shape: Dictionary, direction: float, both_sides: bool) -> PackedVector2Array:
-	# Just past the gap, where the shape starts.
-	var inner: float = shape.get("gap", 0.0) + (0.01 if shape.has("gap") else 0.0)
 	var outer := max_side(shape)
 	var top := PackedVector2Array()
 	var bottom := PackedVector2Array()
 	for i in range(-OUTLINE_STEPS if both_sides else 0, OUTLINE_STEPS + 1):
 		# Points get closer together near the edge, where circles curve the most.
-		var x := signf(i) * lerpf(inner, outer, sin(absf(i) / OUTLINE_STEPS * PI * 0.5)) if i != 0 else inner
+		var x := signf(i) * outer * sin(absf(i) / OUTLINE_STEPS * PI * 0.5)
 		var stretch := span(shape, minf(absf(x), outer))
+		if stretch.x > stretch.y: # Side arcs meet in a point at the ship.
+			stretch = Vector2.ZERO
 		top.append(Vector2(x * direction, -stretch.y))
 		bottom.append(Vector2(x * direction, -stretch.x))
 	bottom.reverse()

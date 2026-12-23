@@ -3,15 +3,18 @@ extends SceneTree
 # Run from the project folder:
 #   godot --headless --path . --script res://Simulations/run_simulation.gd
 #
+# By default, every ship combination fights every other one, to check the balance.
+#
 # Options, after a "--":
-#   --sample=1500   player formations tested against each fleet (default 1500, 100 per ship combination)
-#   --out=name      file name in Simulations/results (default "likely")
+#   --battles=100   battles per matchup (default 100; fleets of a single ship type get 4 times more)
+#   --fleets        likely formations against the enemy fleets of the game instead, to check their difficulty
+#   --out=name      file name in Simulations/results (default "duels", or "fleets" with --fleets)
 #   --workers=8     Godot processes to run at once (default: half the logical cores; more was slower)
 #
-# Player formations are ones a player is likely to try, not purely random ones: see _likely_formation().
-# Every ship combination is tested equally often, and the enemy fleets are included as player formations.
+# Formations are ones a player is likely to try, not purely random ones: see _likely_formation().
+# There are 100 for each ship combination, including the enemy fleets.
 # Ships are written B225:50 (Bulwark, 225 units from the left, 50 behind the front line).
-# The sample always contains the same formations, so two runs can be compared.
+# The formations and matchups are always the same, so two runs can be compared.
 # Work is split between processes because threads were slower: they compete for shared data.
 # Open Simulations/analysis.ipynb to plot the results.
 
@@ -20,9 +23,13 @@ const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd"
 const Placement = preload("res://Scenes/Battle/placement.gd")
 
 const FLEET_SIZE := 4
+const FORMATIONS_PER_COMBINATION := 100
+# The three matchups between fleets of a single ship type matter most, so they are measured more precisely.
+const SINGLE_TYPE_FACTOR := 4
 const SAMPLE_SEED := 20261222
 const RESULTS_DIR := "res://Simulations/results/"
-const HEADER := "fleet,formation,railguns,torpedoes,bulwarks,enemies_destroyed,enemies_survived,player_hp,duration"
+const DUELS_HEADER := "fleet_a,fleet_b,formation_a,formation_b,lost_a,lost_b,duration"
+const FLEETS_HEADER := "fleet,formation,railguns,torpedoes,bulwarks,enemies_destroyed,enemies_survived,player_hp,duration"
 
 # Ship letters as in PROTOTYPE.md, in the order of the CSV count columns.
 const LETTERS := ["R", "T", "B"]
@@ -34,6 +41,7 @@ const ROW_GAPS := [100, 125, 150]
 const SHIP_GAPS := [100, 125, 150, 175, 200, 225, 250, 300, 350, 400]
 
 var formations: Array[PackedStringArray] = []
+var duels: Array[Array] = [] # Pairs of formations. Empty with --fleets.
 
 
 func _initialize() -> void:
@@ -42,7 +50,9 @@ func _initialize() -> void:
 		quit(1)
 		return
 
-	formations = _likely_sample(options["sample"])
+	formations = _likely_sample(_all_combinations().size() * FORMATIONS_PER_COMBINATION)
+	if not options["fleets"]:
+		duels = _all_duels(options["battles"])
 
 	if options["worker"] >= 0:
 		quit(0 if _run_share(options) else 1)
@@ -52,12 +62,14 @@ func _initialize() -> void:
 
 # Returns an empty dictionary if an option is wrong.
 func _read_options() -> Dictionary:
-	var options := {"sample": 1500, "out": "likely", "workers": maxi(1, int(OS.get_processor_count() / 2.0)), "worker": -1}
+	var options := {"battles": 100, "fleets": false, "out": "", "workers": maxi(1, int(OS.get_processor_count() / 2.0)), "worker": -1}
 	for argument in OS.get_cmdline_user_args():
 		var parts := argument.split("=")
 		var name := parts[0].trim_prefix("--")
 		var value := parts[1] if parts.size() == 2 else ""
-		if name in ["sample", "workers"] and value.is_valid_int() and int(value) > 0:
+		if name == "fleets" and value == "":
+			options["fleets"] = true
+		elif name in ["battles", "workers"] and value.is_valid_int() and int(value) > 0:
 			options[name] = int(value)
 		elif name == "worker" and value.is_valid_int(): # Internal: set by _run_all().
 			options[name] = int(value)
@@ -66,7 +78,31 @@ func _read_options() -> Dictionary:
 		else:
 			printerr("Unknown or invalid option: ", argument)
 			return {}
+	if options["out"] == "":
+		options["out"] = "fleets" if options["fleets"] else "duels"
 	return options
+
+
+# Every matchup between two different combinations, `count` battles each.
+func _all_duels(count: int) -> Array[Array]:
+	var pools := {}
+	for formation in formations:
+		pools.get_or_add(_combination(formation), []).append(formation)
+	var combinations := _all_combinations()
+	var all: Array[Array] = []
+	for i in range(combinations.size()):
+		for j in range(i + 1, combinations.size()):
+			var a: Array = pools[combinations[i]]
+			var b: Array = pools[combinations[j]]
+			var is_single_type := _is_single_type(combinations[i]) and _is_single_type(combinations[j])
+			for k in range(count * (SINGLE_TYPE_FACTOR if is_single_type else 1)):
+				# Formations of A in order; those of B shift each time A starts over, so pairs do not repeat.
+				all.append([a[k % a.size()], b[(k + (37 * int(k / float(a.size())))) % b.size()]])
+	return all
+
+
+func _is_single_type(combination: String) -> bool:
+	return combination.count(combination[0]) == FLEET_SIZE
 
 
 # The enemy fleets, then likely formations of each ship combination in turn. All different, always the same.
@@ -170,7 +206,7 @@ func _run_all(options: Dictionary) -> bool:
 	var started := Time.get_ticks_msec()
 	var workers: int = options["workers"]
 	var battle_count := _battle_count()
-	print("%d formations x %d fleets = %d battles in %d processes" % [formations.size(), PrototypeShipData.FLEET_ORDER.size(), battle_count, workers])
+	print("%d battles in %d processes" % [battle_count, workers])
 
 	var pids: Array[int] = []
 	for i in range(workers):
@@ -193,7 +229,7 @@ func _run_all(options: Dictionary) -> bool:
 		printerr("A process failed: %d results out of %d. Nothing was saved." % [row_count, battle_count])
 		return false
 
-	var rows := PackedStringArray([HEADER])
+	var rows := PackedStringArray([FLEETS_HEADER if options["fleets"] else DUELS_HEADER])
 	for battle in range(battle_count):
 		rows.append(parts[battle % workers][int(battle / float(workers))])
 	var path := _output_path(options) + ".csv"
@@ -208,13 +244,16 @@ func _run_all(options: Dictionary) -> bool:
 func _run_share(options: Dictionary) -> bool:
 	var rows := PackedStringArray()
 	for battle in range(options["worker"], _battle_count(), options["workers"]):
-		var fleet_name: String = PrototypeShipData.FLEET_ORDER[int(battle / float(formations.size()))]
-		rows.append(_run_battle(fleet_name, formations[battle % formations.size()]))
+		if options["fleets"]:
+			var fleet_name: String = PrototypeShipData.FLEET_ORDER[int(battle / float(formations.size()))]
+			rows.append(_run_against_fleet(fleet_name, formations[battle % formations.size()]))
+		else:
+			rows.append(_run_duel(duels[battle][0], duels[battle][1]))
 	return _save_rows(_part_path(options, options["worker"]), rows)
 
 
 func _battle_count() -> int:
-	return formations.size() * PrototypeShipData.FLEET_ORDER.size()
+	return duels.size() if not duels.is_empty() else formations.size() * PrototypeShipData.FLEET_ORDER.size()
 
 
 func _output_path(options: Dictionary) -> String:
@@ -234,7 +273,25 @@ func _save_rows(path: String, rows: PackedStringArray) -> bool:
 	return true
 
 
-func _run_battle(fleet_name: String, formation: PackedStringArray) -> String:
+func _run_duel(a: PackedStringArray, b: PackedStringArray) -> String:
+	var sim := CombatSim.new()
+	for code in a:
+		sim.add_ship(true, TYPES[code[0]], CombatSim.read_place(code.substr(1)))
+	for code in b:
+		sim.add_ship(false, TYPES[code[0]], CombatSim.read_place(code.substr(1)))
+	var duration := sim.run_to_end()
+	var lost_a := 0
+	var lost_b := 0
+	for ship in sim.ships:
+		if not ship.alive:
+			if ship.is_player:
+				lost_a += 1
+			else:
+				lost_b += 1
+	return "%s,%s,%s,%s,%d,%d,%.2f" % [_combination(a), _combination(b), " ".join(a), " ".join(b), lost_a, lost_b, duration]
+
+
+func _run_against_fleet(fleet_name: String, formation: PackedStringArray) -> String:
 	var sim := CombatSim.new()
 	var counts := {"R": 0, "T": 0, "B": 0}
 	for code in formation:

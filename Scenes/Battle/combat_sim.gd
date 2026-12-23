@@ -24,6 +24,7 @@ class Weapon:
 	var type: WeaponType
 	var look: String
 	var damage: float
+	var shield_multiplier: float
 	var reload: float
 	var reload_timer := 0.0
 	var shape: Dictionary
@@ -38,6 +39,7 @@ class Weapon:
 class Ship:
 	var id: int
 	var type: String
+	var priority: String # The ship type to target first.
 	var is_player: bool
 	var x: float
 	var y: float
@@ -48,7 +50,9 @@ class Ship:
 	var weapons: Array[Weapon] = []
 	var alive := true
 	var escaped := false
-	var pending_damage := 0.0
+	var shield := 0.0
+	var max_shield := 0.0
+	var pending_hits: Array[Hit] = []
 
 	func is_active() -> bool:
 		return alive and not escaped
@@ -58,12 +62,13 @@ class Ship:
 		return y - enemy.y if is_player else enemy.y - y
 
 
-# One ship damaged by one weapon.
+# One ship damaged by one weapon. A hit damages either the shield or the HP, never both.
 class Hit:
 	var source: Ship
 	var target: Ship
 	var weapon: Weapon
-	var damage: float
+	var damage: float # To HP, after armor.
+	var shield_damage: float
 
 
 class Torpedo:
@@ -114,6 +119,7 @@ func add_ship(is_player: bool, type: String, place: Vector2) -> Ship:
 	var ship := Ship.new()
 	ship.id = ships.size()
 	ship.type = type
+	ship.priority = stats.get("priority", "")
 	ship.is_player = is_player
 	ship.x = place.x
 	ship.y = start_y(is_player, place.y)
@@ -121,6 +127,8 @@ func add_ship(is_player: bool, type: String, place: Vector2) -> Ship:
 	ship.velocity = -speed if is_player else speed
 	ship.hp = stats["hp"]
 	ship.max_hp = stats["hp"]
+	ship.shield = stats.get("shield", 0.0)
+	ship.max_shield = ship.shield
 	ship.front_armor_multiplier = stats.get("front_armor_multiplier", 1.0)
 	for weapon_stats in stats["weapons"]:
 		var weapon := _create_weapon(weapon_stats)
@@ -154,16 +162,28 @@ func step() -> void:
 	torpedoes.append_array(launches)
 
 	for hit in hits:
-		hit.target.pending_damage += hit.damage
+		hit.target.pending_hits.append(hit)
 	for explosion in explosions:
 		for hit in explosion.hits:
-			hit.target.pending_damage += hit.damage
+			hit.target.pending_hits.append(hit)
 	for ship in ships:
-		if ship.pending_damage > 0.0:
-			ship.hp -= ship.pending_damage
-			ship.pending_damage = 0.0
+		if not ship.pending_hits.is_empty():
+			for hit in ship.pending_hits:
+				_apply_hit(ship, hit)
+			ship.pending_hits.clear()
 			if ship.hp <= 0.0:
 				ship.alive = false
+
+
+# The hit that breaks a shield is fully absorbed: nothing carries over to HP.
+func _apply_hit(ship: Ship, hit: Hit) -> void:
+	if ship.shield > 0.0:
+		hit.shield_damage = minf(ship.shield, hit.shield_damage)
+		hit.damage = 0.0
+		ship.shield -= hit.shield_damage
+	else:
+		hit.shield_damage = 0.0
+		ship.hp -= hit.damage
 
 
 func no_more_shots_possible() -> bool:
@@ -215,6 +235,7 @@ func _create_weapon(stats: Dictionary) -> Weapon:
 	weapon.type = {"gun": WeaponType.GUN, "torpedo": WeaponType.TORPEDO, "volley": WeaponType.VOLLEY}[stats["type"]]
 	weapon.look = stats["look"]
 	weapon.damage = stats["damage"]
+	weapon.shield_multiplier = stats.get("shield_multiplier", 1.0)
 	weapon.reload = stats.get("reload", 0.0) / pace
 	weapon.shape = stats["shape"]
 	weapon.ignores_front_armor = stats.get("ignores_front_armor", false)
@@ -286,16 +307,25 @@ func _fire_gun(ship: Ship, weapon: Weapon) -> void:
 		hits.append(_create_hit(ship, target, weapon, weapon.damage))
 
 
-# Nearest enemy inside the weapon's shape. On a tie, the leftmost.
+# Nearest enemy of the priority type inside the weapon's shape, or else the nearest enemy of any type.
+# On a tie, the leftmost.
 func _find_target(ship: Ship, weapon: Weapon) -> Ship:
 	var best: Ship = null
 	var best_distance := INF # Squared.
+	var best_has_priority := false
 	for target in ships:
 		if target.is_player == ship.is_player or not target.is_active() or not _covers(ship, weapon, target):
+			continue
+		var has_priority := target.type == ship.priority
+		if best_has_priority and not has_priority:
 			continue
 		var dx := target.x - ship.x
 		var dy := target.y - ship.y
 		var distance := (dx * dx) + (dy * dy)
+		if has_priority and not best_has_priority:
+			best = null
+			best_distance = INF
+			best_has_priority = true
 		var is_tie := best != null and is_equal_approx(distance, best_distance)
 		if (is_tie and target.x < best.x) or (not is_tie and distance < best_distance):
 			best = target
@@ -330,6 +360,7 @@ func _create_hit(source: Ship, target: Ship, weapon: Weapon, damage: float) -> H
 	hit.source = source
 	hit.target = target
 	hit.weapon = weapon
+	hit.shield_damage = damage * weapon.shield_multiplier
 	# Once two ships are level or past each other, frontal armor no longer helps.
 	var is_armored := not weapon.ignores_front_armor and source.distance_ahead(target) > 0.0
 	hit.damage = damage * target.front_armor_multiplier if is_armored else damage

@@ -17,17 +17,17 @@ const HP_TOLERANCE := 1.0
 # Player, enemy, expected HP of each player ship, expected HP of each enemy ship.
 # These are the "Weapon shapes" results of PROTOTYPE.md.
 const REFERENCE_FIGHTS := [
-	["R31", "T31", [70], [0]],
-	["T31", "B31", [5], [0]],
+	["R31", "T31", [80], [0]],
+	["T31", "B31", [45], [0]],
 	["T31", "B41", [45], [0]],
-	["B31", "R41", [150], [0]],
-	["B31", "R31", [112.5], [22]],
-	["B31", "B41", [120], [120]],
-	["B31", "B31", [176], [176]],
+	["B31", "R41", [100], [0]],
+	["B31", "R31", [62.5], [50]],
+	["B31", "B41", [70], [70]],
+	["B31", "B31", [135], [135]],
 	["R31", "R31", [0], [0]],
-	["B31 T32", "R21 R41", [100, 45], [0, 0]],
-	["T21 T31", "R21 R41", [0, 0], [70, 70]],
-	["T21 T31", "R31", [0, 0], [0]]
+	["B31 T32", "R21 R41", [95, 0], [0, 0]],
+	["T21 T31", "R21 R41", [0, 0], [80, 80]],
+	["T21 T31", "R31", [45, 0], [0]]
 ]
 # The battle pace must not change any of these results.
 const PACES := [0.75, 1.0, 1.25]
@@ -35,13 +35,13 @@ const PACES := [0.75, 1.0, 1.25]
 # Example solutions: each must destroy every enemy of its fleet.
 const SOLUTIONS := {
 	"4 Railguns": "B150:0 B350:0 B550:0 R350:100",
-	"4 Torpedo ships": "B100:25 B200:25 R450:150 R700:150",
-	"4 Bulwarks": "T225:0 T375:0 T525:0 T675:0",
-	"2 Bulwarks + 2 Railguns behind": "B175:25 B575:25 T200:125 T450:125",
-	"2 Bulwarks + 2 Torpedo ships behind": "B625:25 T100:125 T400:125 T700:125",
-	"1 Bulwark + 3 Railguns behind": "B75:0 B375:0 B675:0 T425:100",
-	"2 Torpedo ships + 2 Railguns behind": "B175:50 B575:50 R150:150 R400:150",
-	"2 Bulwarks + 1 Railgun + 1 Torpedo ship behind": "B150:25 B300:25 R50:175 T450:175"
+	"4 Torpedo ships": "R50:0 R250:0 R450:0 R650:0",
+	"4 Bulwarks": "T200:25 T350:25 T500:25 T650:25",
+	"2 Bulwarks + 2 Railguns behind": "B450:25 B650:25 R125:125 T225:125",
+	"2 Bulwarks + 2 Torpedo ships behind": "T225:50 T525:50 R100:150 R400:150",
+	"1 Bulwark + 3 Railguns behind": "B325:25 B425:25 T325:125 R550:125",
+	"2 Torpedo ships + 2 Railguns behind": "B700:50 R100:175 R275:175 R450:175",
+	"2 Bulwarks + 1 Railgun + 1 Torpedo ship behind": "B300:0 T125:125 R325:125 T525:125"
 }
 
 var failures := 0
@@ -55,9 +55,13 @@ func _initialize() -> void:
 		for fleet_name in SOLUTIONS:
 			_test_solution(pace, fleet_name, SOLUTIONS[fleet_name])
 
+	_test_shield()
+	_test_torpedoes_before_volley()
+	_test_volley_hits_both_sides()
+	_test_volley_close_to_own_lane()
 	_test_fast_run()
 
-	var total = (PACES.size() * (REFERENCE_FIGHTS.size() + SOLUTIONS.size())) + 1
+	var total = (PACES.size() * (REFERENCE_FIGHTS.size() + SOLUTIONS.size())) + 5
 	print("%d of %d passed" % [total - failures, total])
 	quit(1 if failures > 0 else 0)
 
@@ -88,6 +92,62 @@ func _test_solution(pace: float, fleet_name: String, formation: String) -> void:
 	sim.run_to_end()
 	var result = sim.result()
 	_report(result["enemies_survived"] == 0, "%s beats %s" % [formation, fleet_name], str(result))
+
+
+# The first Railgun shot breaks the shield without touching HP. The second destroys the ship.
+func _test_shield() -> void:
+	var sim = CombatSim.new()
+	_add_ships(sim, true, "R31")
+	_add_ships(sim, false, "T31")
+	var target = sim.ships[1]
+	var states = [] # Shield and HP after each hit.
+	while not sim.no_more_shots_possible():
+		sim.step()
+		if not sim.hits.is_empty():
+			states.append([target.shield, target.hp])
+	_report(states == [[0.0, 45.0], [0.0, 0.0]], "R31 breaks the shield of T31, then destroys it", str(states))
+
+
+# A Torpedo ship lands two torpedoes on a Bulwark, and destroys it, before its volley can fire.
+func _test_torpedoes_before_volley() -> void:
+	var failed = []
+	for side in [75, 100, 125]:
+		var sim = CombatSim.new()
+		sim.add_ship(true, "Torpedo", Vector2(200, 0))
+		sim.add_ship(false, "Bulwark", Vector2(200 + side, 0))
+		var volley_fired = false
+		while not sim.no_more_shots_possible():
+			sim.step()
+			volley_fired = volley_fired or sim.hits.any(func(hit): return hit.weapon.type == CombatSim.WeaponType.VOLLEY)
+		if volley_fired or sim.ships[1].alive:
+			failed.append(side)
+	_report(failed.is_empty(), "two torpedoes destroy a Bulwark before its volley", "fails at sideways distances %s" % [failed])
+
+
+# One volley hits every enemy in both side arcs at the same moment.
+func _test_volley_hits_both_sides() -> void:
+	var sim = CombatSim.new()
+	sim.add_ship(true, "Bulwark", Vector2(375, 0))
+	for x in [275, 475]:
+		sim.add_ship(false, "Railgun", Vector2(x, 0))
+	var most_hits = 0
+	while not sim.no_more_shots_possible():
+		sim.step()
+		most_hits = maxi(most_hits, sim.hits.filter(func(hit): return hit.weapon.type == CombatSim.WeaponType.VOLLEY).size())
+	_report(most_hits == 2, "one volley hits both sides at once", "%d enemies hit" % most_hits)
+
+
+# The volley hits any enemy that is not exactly straight ahead, even one placement step sideways.
+func _test_volley_close_to_own_lane() -> void:
+	var survivors = []
+	for side in [0, 25, 50]:
+		var sim = CombatSim.new()
+		sim.add_ship(true, "Bulwark", Vector2(375, 0))
+		sim.add_ship(false, "Railgun", Vector2(375 + side, 0))
+		sim.run_to_end()
+		if sim.ships[1].alive:
+			survivors.append(side)
+	_report(survivors == [0], "only a Railgun exactly straight ahead escapes the volley", "survives at sideways distances %s" % [survivors])
 
 
 # run_to_end() skips quiet moments. It must match the step-by-step battle seen in the game.
