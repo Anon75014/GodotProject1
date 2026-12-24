@@ -8,6 +8,13 @@ It starts on 24 December 2026, with Crossfire. Before that, all the work was on 
 
 ## 24 December 2026
 
+### Different bases
+
+| Area | Type | What was raised | Outcome |
+|---|---|---|---|
+| Crossfire | Request | Many station pictures were added. Some should be picked at random for each side's base. | Four pictures for each side, a new pair for each match. The others are kept for turrets or later uses. |
+| Project | Decision | The licence of the station pictures forbids sharing the files. | They stay out of Git. `Base_1.png`, the free sample, stays in and replaces them when they are missing. |
+
 ### Night instead of fog
 
 | Area | Type | What was raised | Outcome |

@@ -35,7 +35,25 @@ const SPAWN_WIDTH := (LEFT_EDGE - CrossfireMatch.FRONT_DISTANCE + ZONE_PADDING) 
 const MENU_LEFT := 1480.0
 
 # The bases fill the spawn areas, behind the ships.
-const BASE_TEXTURE := preload("res://Assets/Bases/Base_1.png")
+# Each match picks one picture for each side. The number makes them equally bright: 1 is unchanged.
+const BASE_FOLDER := "res://Assets/Bases/"
+const BASE_PICTURES := {
+	"player": {
+		"Base_1.png": 1.0,
+		"advanced_research_complex.png": 1.0,
+		"luxury_space_colony.png": 0.7,
+		"giant_interstellar_headquarters.png": 1.0
+	},
+	"enemy": {
+		"cargo_trading_station.png": 1.4,
+		"industrial_mining_station.png": 1.4,
+		"deep_space_outpost.png": 1.3,
+		"orbital_command_station.png": 1.0
+	}
+}
+# Most pictures are not in Git, because of their licence. This one is, and replaces them when they are missing.
+const DEFAULT_BASE_PICTURE := "Base_1.png"
+const SAME_PICTURE := ["Base_1.png", "orbital_command_station.png"] # Two copies of one picture: never both in a match.
 const BASE_SIZE := SPAWN_WIDTH - 6.0 # In pixels. The whole picture fits.
 const BASE_TINTS := {"player": Color(0.42, 0.46, 0.5), "enemy": Color(0.6, 0.32, 0.32)}
 const BASE_EDGE_FADE := 70.0 # The areas have a soft edge.
@@ -129,6 +147,8 @@ var notices: Array = [] # Floating texts: {"at", "text", "elapsed"}.
 var base_shots: Array = [] # {"from", "to", "side", "elapsed"}, on screen.
 var overlay: Node2D # Drawn above the ships: shots at bases.
 var night_layer: ColorRect # Darkens the map, under the ships.
+var base_pictures := {} # The file shown for each side.
+var base_textures := {}
 var units_layer: CanvasGroup # Everything that the fog hides.
 var top_layer: Node2D # Drawn above the fog.
 var fog := 1.0 # 0 once the match is over: nothing is hidden any more.
@@ -388,6 +408,7 @@ func _new_match() -> void:
 	fog = 1.0
 	viewers.clear()
 	BattleBackground.randomize_image($Background)
+	_pick_bases()
 	base_shots.clear()
 	notices.clear()
 	_cancel_drag()
@@ -403,6 +424,19 @@ func _new_match() -> void:
 	for place in starting_turrets:
 		game.buy_turret(game.player, place)
 	_open_shop(Shop.SHIPS)
+
+
+func _pick_bases() -> void:
+	for side in ["player", "enemy"]:
+		var choices = BASE_PICTURES[side].keys().filter(func(file): return ResourceLoader.exists(BASE_FOLDER + file))
+		if side == "enemy" and base_pictures["player"] in SAME_PICTURE:
+			choices = choices.filter(func(file): return file not in SAME_PICTURE)
+		_set_base_picture(side, DEFAULT_BASE_PICTURE if choices.is_empty() else choices.pick_random())
+
+
+func _set_base_picture(side: String, file: String) -> void:
+	base_pictures[side] = file
+	base_textures[side] = load(BASE_FOLDER + file)
 
 
 func _open_shop(tab: Shop) -> void:
@@ -965,7 +999,9 @@ func _draw_base(side: String, is_player: bool) -> void:
 	)
 	var picture = _base_rect(is_player)
 	draw_set_transform(picture.get_center(), 0.0, Vector2(1.0 if is_player else -1.0, 1.0))
-	draw_texture_rect(BASE_TEXTURE, Rect2(-picture.size * 0.5, picture.size), false, BASE_TINTS[side])
+	var brightness: float = BASE_PICTURES[side].get(base_pictures[side], 1.0)
+	var tint = Color(BASE_TINTS[side] * brightness, 1.0)
+	draw_texture_rect(base_textures[side], Rect2(-picture.size * 0.5, picture.size), false, tint)
 	draw_set_transform(Vector2.ZERO)
 
 

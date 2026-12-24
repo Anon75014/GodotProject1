@@ -8,8 +8,13 @@ uniform float clear_share; // Part of a circle that is completely clear.
 uniform vec3 viewers[24]; // Position, then radius.
 uniform int viewer_count = 0;
 
-float hash(vec2 p) {
-	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+// A random value for each cell. With whole numbers, neighbours agree exactly, so no edge shows between cells.
+float hash(vec2 cell) {
+	uvec2 n = uvec2(ivec2(cell) + ivec2(32768));
+	uint h = (n.x * 374761393u) + (n.y * 668265263u);
+	h = (h ^ (h >> 13u)) * 1274126177u;
+	h = h ^ (h >> 16u);
+	return float(h & 65535u) / 65535.0;
 }
 
 float noise(vec2 p) {

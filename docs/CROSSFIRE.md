@@ -148,6 +148,7 @@ They use an active upgrade as soon as it touches two ships, or one if the ship m
 - The **fleet layout** is where the next wave is prepared. It moves to the spawn area when the wave launches. Beside it, a second small layout shows what is known of the enemy: its last wave, or its next one after scouting.
 - Drag a ship from the shop to the fleet layout to buy it, inside the layout to move it, and back onto the shop to sell it.
 - While a ship is held with the mouse, the spawn area shows where it will start, with its range.
+- Each match picks a random background and a random station for each side (`BASE_PICTURES` in `crossfire.gd`). This is only for looks. Most stations are not in Git, because their licence forbids sharing the files. Copy them by hand into `Assets/Bases`; without them, both sides use `Base_1.png`.
 - The shop has four tabs: **Ships**, **Passive**, **Active** and **Defense**. Sentries are in Defense.
 - With the Active tab open, click a ship of the fleet to load its upgrade, and again to cancel it. The card can also be dragged onto the ship.
 - Drag a Sentry from the shop to the combat area. Its zone and its range are shown.

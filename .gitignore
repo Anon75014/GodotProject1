@@ -1,2 +1,7 @@
 # Godot 4+ specific ignores
 .godot/
+
+# Bought station pictures: their licence forbids sharing the files. Base_1 is the free sample.
+/Assets/Bases/*
+!/Assets/Bases/Base_1.png
+!/Assets/Bases/Base_1.png.import
