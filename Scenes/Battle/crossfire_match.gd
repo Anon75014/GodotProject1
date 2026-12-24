@@ -3,7 +3,7 @@ extends RefCounted
 # The combat itself is CombatSim, unchanged. The game and the simulations must both use this file.
 #
 # Both sides play by the same rules. The player's screen and the scripted enemies call the same
-# functions: buy(), sell(), move(), buy_income(), buy_passive(), load_active(), buy_turret() and sim.use_active().
+# functions: buy(), sell(), move(), buy_passive(), load_active(), buy_turret() and sim.use_active().
 
 const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd")
 const CombatSim = preload("res://Scenes/Battle/combat_sim.gd")
@@ -25,13 +25,12 @@ const MAX_SHIPS := 10
 const SHIP_COST := 100
 const START_SCRAP := 400
 # Scrap received each time a wave launches.
-const START_INCOME := 75
-const INCOME_UPGRADE := 25
-const INCOME_UPGRADE_COST := 100
+const BASE_INCOME := 60
+const SHIP_INCOME := 10 # More for each ship in the wave.
 # Share of the price given back for a ship that has already fought.
 const REFUND := 0.7
 const PASSIVE_COST := 200
-const ACTIVE_COST := 50
+const ACTIVE_COST := 75
 const MAX_ACTIVES := 2 # Per wave.
 const TURRET_COST := 150
 const TURRET_BOUNTY := 75 # Paid to the opponent when it is destroyed.
@@ -62,7 +61,6 @@ class Turret:
 class Fleet:
 	var is_player: bool
 	var scrap := START_SCRAP
-	var income := START_INCOME
 	var base_hp := BASE_HP
 	var ships: Array[OwnedShip] = []
 	var passives: Array[String] = [] # The ship types with their passive upgrade.
@@ -162,16 +160,9 @@ func move(side: Fleet, ship: OwnedShip, place: Vector2) -> bool:
 	return true
 
 
-func can_buy_income(side: Fleet) -> bool:
-	return side.scrap >= INCOME_UPGRADE_COST
-
-
-func buy_income(side: Fleet) -> bool:
-	if not can_buy_income(side):
-		return false
-	side.scrap -= INCOME_UPGRADE_COST
-	side.income += INCOME_UPGRADE
-	return true
+# What the next launch pays.
+func income(side: Fleet) -> int:
+	return BASE_INCOME + (SHIP_INCOME * side.ships.size())
 
 
 func can_buy_passive(side: Fleet, type: String) -> bool:
@@ -380,7 +371,7 @@ func _launch_wave() -> void:
 			if turret.ship == null:
 				turret.ship = sim.add_ship(side.is_player, "Turret", turret.place)
 				launched.append(turret.ship)
-		side.scrap += side.income
+		side.scrap += income(side)
 
 
 # What a ship with this share of its HP left does to a base.

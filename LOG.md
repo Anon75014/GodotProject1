@@ -8,6 +8,18 @@ It starts on 24 December 2026, with Crossfire. Before that, all the work was on 
 
 ## 24 December 2026
 
+### First playtest of the third version
+
+| Area | Type | What was raised | Outcome |
+|---|---|---|---|
+| Crossfire | Playtest | Lost a match, but the overall feeling is decent. | |
+| Crossfire | Playtest | 25 s feels long for the first wave, and fine once there are decisions to make. | Likely cause: after spending the starting scrap, the first income does not pay for a ship. |
+| Crossfire | Playtest | Active upgrades are fun. The laser feels underwhelming, because everything goes fast again as soon as it is fired. | Time stays slow until the damage is done, and the laser charges before a bigger ray. |
+| Crossfire | Request | Income should grow with the fleet, to buy more upgrades. | First proposal: 60 per wave, plus 10 per ship, keeping base upgrades. Replaced, see below. |
+| Crossfire | Request | Like Tower Wars: ships bring income each time they launch, defense does not. | Proposed: 60 per wave, plus 10 per ship, active upgrades at 75, and no more base upgrades. Accepted and built. The Builder becomes the Defender, which relies on Sentries. |
+| Crossfire | Test | Income per ship, with and without base upgrades. | With both, investing in the base became a trap: "Income first" won 32%. Without base upgrades, matches keep their length of 14 waves. |
+| Crossfire | Test | Upgrades or Sentries before the fleet is full. | They lose almost every match, because ships bring strength and income. The Defender fills its fleet first, then buys two Sentries before any upgrade. |
+
 ### Third version of Crossfire
 
 | Area | Type | What was raised | Outcome |

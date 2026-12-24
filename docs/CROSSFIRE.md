@@ -46,9 +46,8 @@ Combat rules and ship stats are the same as in Combat Test, except for these:
 | Rule | Value |
 |---|---|
 | Starting scrap | 400 |
-| Income, each time a wave launches | 75 |
+| Income, each time a wave launches | 60, and 10 more for each ship in the wave |
 | Any ship | 100 |
-| Base upgrade | 100, for +25 income per wave. No limit |
 | Selling a ship that has fought | 70 |
 | Selling a ship bought since the last wave | 100, so that a mistake costs nothing |
 | Largest fleet | 10 ships |
@@ -56,6 +55,7 @@ Combat rules and ship stats are the same as in Combat Test, except for these:
 
 - Everything can be done at any time, also during a pause. It applies from the next wave.
 - Moving a ship is free.
+- **Ships bring income, everything else does not.** [Decided] A ship pays each time it launches, not when it destroys something. So the losing side keeps its income, and upgrades and Sentries are power or safety without income.
 - Destroying ships gives no scrap. The winning side already gains base damage and information.
 
 ### Passive upgrades
@@ -80,7 +80,7 @@ For a whole ship type, from the next wave to the end of the match, also for ship
 For one ship, in the next wave only. [Decided] The player drags from the glowing ship to aim, and releases the mouse to fire.
 
 <!-- generated: actives -->
-50 scrap each, at most 2 per wave.
+75 scrap each, at most 2 per wave.
 
 | Upgrade | Ship | Aim | Effect |
 |---|---|---|---|
@@ -90,6 +90,7 @@ For one ship, in the next wave only. [Decided] The player drags from the glowing
 <!-- end -->
 
 - Time slows to 20% while aiming, for 3 real seconds at most. After that, the player can still aim, at normal speed.
+- After the player fires, time stays slow until the damage is done, then speeds up again smoothly: about 2 s for a Piercing beam and 3 s for a Big torpedo. The rules do not change, only the speed on screen.
 - A right click, Escape, or releasing close to the ship cancels the aim. The upgrade is kept.
 - It is lost if the ship is destroyed or leaves the field first. Cancelling it before the launch gives the full price back.
 - Frontal armor counts against a Piercing beam, not against a Big torpedo.
@@ -128,8 +129,8 @@ Scripted, in `Scenes/Battle/crossfire_ai.gd`. They follow the same rules and the
 
 | Opponent | Style |
 |---|---|
-| Aggressor | Ships first, then passive upgrades, then two active upgrades per wave. No base upgrade, no Sentry |
-| Builder | Upgrades its base four times, starting with 2 ships. Then passive upgrades, two Sentries and one active upgrade per wave |
+| Aggressor | Ships first, then passive upgrades, then two active upgrades per wave. No Sentry |
+| Defender | Fills its fleet, then buys two Sentries before anything else. Then passive upgrades and two active upgrades per wave |
 | Adapter | Counters what it saw, and sells ships that no longer work. Then passive upgrades, one Sentry and two active upgrades per wave |
 
 They use an active upgrade as soon as it touches two ships, or one if the ship may not get another chance. They ignore enemies too far away for the player to see them.
@@ -144,7 +145,7 @@ They use an active upgrade as soon as it touches two ships, or one if the ship m
 - The **fleet layout** is where the next wave is prepared. It moves to the spawn area when the wave launches. Beside it, a second small layout shows what is known of the enemy: its last wave, or its next one after scouting.
 - Drag a ship from the shop to the fleet layout to buy it, inside the layout to move it, and back onto the shop to sell it.
 - While a ship is held with the mouse, the spawn area shows where it will start, with its range.
-- The shop has four tabs: **Ships**, **Passive**, **Active** and **Base**. Sentries are in Base.
+- The shop has four tabs: **Ships**, **Passive**, **Active** and **Defense**. Sentries are in Defense.
 - With the Active tab open, click a ship of the fleet to load its upgrade, and again to cancel it. The card can also be dragged onto the ship.
 - Drag a Sentry from the shop to the combat area. Its zone and its range are shown.
 - Space or the button pauses.
@@ -156,7 +157,7 @@ They use an active upgrade as soon as it touches two ships, or one if the ship m
 - Ships never stop: they cross, as in the rest of the game. This way, advantages do not pile up as they do in Direct Strike. [Decided]
 - Ships that get through damage the enemy base. A base at 0 HP loses. [Decided]
 - A ship hits the base once, then is gone. If ships stayed there and kept firing, advantages would pile up again. [Proposed]
-- Both sides earn scrap over time and buy ships while the battle runs. The base can be upgraded to earn more. [Decided]
+- Both sides earn scrap with every wave, more with a larger fleet, and buy ships while the battle runs. There are no base upgrades. [Decided]
 - Ships can be sold for part of their price. [Decided]
 - Fleets are bigger than in Combat Test. [Decided in principle]
 - The enemy's next wave is hidden. Ships that get through reveal it. [Decided]
@@ -193,11 +194,9 @@ In this order:
 - Some equal fleets destroy each other completely, so neither base is ever hit.
 - If the army never changes, there is nothing to do.
 
-### Income per ship [Idea]
+### Different income per ship type [Idea]
 
-Instead of base upgrades, each ship earns scrap every time it launches with a wave. Stronger ships earn less, which gives another way to balance them.
-
-[Simulated](BALANCE.md#income-per-ship): it is a useful balancing tool, but not worth adding until there is more to buy. It would replace base upgrades, which are [Decided] today.
+Stronger ships would earn less, which gives another way to balance them. An [earlier test](BALANCE.md#income-per-ship) found it useful, but the three ships cost the same and are already balanced. Wait for a ship that is cheap, weak and earns more: that is a real choice between greedy and strong.
 
 ### More to buy in the shop
 
@@ -207,7 +206,7 @@ Avoid upgrades that remove a ship's weakness or simply cover more of the field.
 
 Suggested order, now that upgrades and a turret exist [Proposed]:
 
-1. **One or two new ships with different prices,** for example a cheap, weak one that earns more. Income per ship becomes useful here.
+1. **One or two new ships with different prices,** for example a cheap, weak one that earns more. Different incomes per ship type become useful here.
 2. **A technology tree,** once there is enough content. It could lead to the [branches](COMBAT.md#branches).
 
 Another passive upgrade to try: a ship type changes which type it targets first.

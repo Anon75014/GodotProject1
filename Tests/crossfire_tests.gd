@@ -53,9 +53,10 @@ func _test_waves_and_income() -> void:
 		game.step()
 		if not game.launched.is_empty():
 			launches.append([roundi(before), game.launched.size(), game.player.scrap])
-	var income = CrossfireMatch.START_INCOME
+	var income = CrossfireMatch.BASE_INCOME + (4 * CrossfireMatch.SHIP_INCOME)
 	var start = CrossfireMatch.START_SCRAP
 	_report(launches == [[0, 8, start + income], [25, 8, start + (2 * income)], [50, 8, start + (3 * income)]], "a full wave and its income every 25 s", str(launches))
+	_report(income == 100, "4 ships bring 100 scrap per wave", str(income))
 
 
 func _test_shop() -> void:
@@ -79,9 +80,6 @@ func _test_shop() -> void:
 		game.buy(side, "Bulwark", Vector2(50 + (100 * (i % 7)), 100 * (i / 7)))
 	_report(side.ships.size() == CrossfireMatch.MAX_SHIPS, "a fleet has at most 10 ships", str(side.ships.size()))
 
-	side.scrap = CrossfireMatch.INCOME_UPGRADE_COST
-	var bought = [game.buy_income(side), game.buy_income(side)]
-	_report(bought == [true, false] and side.income == CrossfireMatch.START_INCOME + CrossfireMatch.INCOME_UPGRADE and side.scrap == 0, "an income upgrade costs its price", "%s, income %d" % [bought, side.income])
 
 
 # A lone ship reaches the base after 1300 units and hits it once, for its weight and explosives, times its share of HP left.
@@ -152,7 +150,7 @@ func _test_actives() -> void:
 	for x in [100, 300, 500]:
 		game.buy(side, "Railgun", Vector2(x, 0))
 	var loaded = side.ships.map(func(ship): return game.load_active(side, ship))
-	_report(loaded == [true, true, false] and side.scrap == 600, "at most two active upgrades per wave", "%s, %d scrap" % [loaded, side.scrap])
+	_report(loaded == [true, true, false] and side.scrap == 550, "at most two active upgrades per wave", "%s, %d scrap" % [loaded, side.scrap])
 	game.unload_active(side, side.ships[1])
 	game.sell(side, side.ships[0])
 	_report(side.scrap == 800, "cancelling gives back the full price, also when the ship is sold", "%d scrap" % side.scrap)

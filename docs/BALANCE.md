@@ -97,22 +97,23 @@ Measured on 2026-12-24. 6 matches per pair of plans.
 
 | Plan | Win rate |
 |---|---|
-| Aggressor | 79% |
-| Income first (8 upgrades before any other ship) | 76% |
-| Even mix of the three ships, never adapts | 67% |
-| Adapter | 63% |
-| Builder | 56% |
-| Only Torpedo ships | 26% |
-| Only Railguns | 19% |
-| Only Bulwarks | 14% |
+| Aggressor | 81% |
+| Even mix of the three ships, never adapts | 74% |
+| Adapter | 73% |
+| Defender | 70% |
+| Only Torpedo ships | 40% |
+| Only Railguns | 33% |
+| Only Bulwarks | 29% |
+| Upgrades first (passive ones, before its 5th ship) | 0% |
 
-- **Typical match:** 4 min 04. 0% reach the time limit. Between plans that mix ship types: 5 min 41, or 14 waves.
-- **The side ahead after 5 waves** wins 56% of the time.
+- **Typical match:** 3 min 14. 0% reach the time limit. Between plans that mix ship types: 5 min 16, or 13 waves.
+- **The side ahead after 5 waves** wins 83% of the time.
 <!-- end -->
 
-- **A single ship type does not work,** and both investing early and buying only ships are playable.
-- **The Aggressor is now the strongest opponent.** The even mix no longer beats almost everyone.
-- **An early lead is not decisive:** the side ahead after 5 waves often still loses.
+- **Fill the fleet first.** A plan that buys upgrades before its 5th ship never wins: ships bring both strength and income. The real choice between ships and upgrades only starts with a full fleet.
+- **A single ship type does not work well.**
+- **The four main plans are close to each other,** the Aggressor slightly ahead.
+- **An early lead does not decide a match between good plans.** The figure above includes very unequal ones. Between the four main plans (36 matches), the side ahead after 5 waves wins 46% of the time.
 
 ### What upgrades and Sentries are worth
 
@@ -137,7 +138,7 @@ Measured on 2026-12-24. 80 waves per row.
 
 - "Nothing" is not exactly 50%, because the two sides have different formations. Compare the other rows with it.
 - **The three passive upgrades are close to each other.** With a range of 800, Long barrels alone won 99%.
-- **Active upgrades are very strong for their price,** above all Big torpedoes. Two of them cost more than the basic income of a wave, so they cannot be used every time without base upgrades.
+- **Active upgrades are very strong for their price,** above all Big torpedoes. Their price then rose from 50 to 75, so two of them take almost the whole income of a full fleet.
 - **Sentries protect the base** but do not help the fleet attack. One loses about half its HP in a full wave.
 
 ### Large fleets
@@ -169,7 +170,7 @@ How the damage to a base was chosen. Tested before there were upgrades, with a w
 
 ### Income per ship
 
-A test of an [idea for Crossfire](CROSSFIRE.md#income-per-ship-idea), not in the game. Full matches without base upgrades, with a basic income of 50 per wave. The simulation was run outside this project, so its script is not here.
+An early test of [different incomes per ship type](CROSSFIRE.md#different-income-per-ship-type-idea), before upgrades existed. Full matches without base upgrades, with a basic income of 50 per wave. The simulation was run outside this project, so its script is not here.
 
 | Income per ship at each launch | Result |
 |---|---|

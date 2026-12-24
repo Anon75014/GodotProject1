@@ -85,7 +85,7 @@ func show_step(sim: CombatSim) -> void:
 	for hit in sim.hits:
 		var source = displays[hit.source.id]
 		if hit.weapon.look == "pierce":
-			_on_shot_landed(displays[hit.target.id], hit)
+			effects.add_pierce_hit(source, displays[hit.target.id], hit)
 			continue
 		if hit.weapon.look != "bullet":
 			source["node"].play_fire(BattleEffects.CHARGE_TIME)
@@ -102,12 +102,11 @@ func show_step(sim: CombatSim) -> void:
 
 # An active upgrade, at the moment it is used. A Big torpedo is shown like any other torpedo.
 func _show_active(shot: CombatSim.ActiveShot) -> void:
-	var side = "player" if shot.source.is_player else "enemy"
 	var from = Vector2(shot.source.x, shot.source.y)
 	var stats = PrototypeShipData.ACTIVES[shot.source.type]
 	match stats["shape"]:
 		"line":
-			effects.pierce(from, from + shot.aim, stats["half_width"], side)
+			effects.pierce(displays[shot.source.id], shot.aim, stats["half_width"])
 		"shield":
 			effects.shield_wave(from, shot.aim, stats["angle"])
 			for ally in shot.shielded:

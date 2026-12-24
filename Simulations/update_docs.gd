@@ -44,7 +44,7 @@ const WEAPON_NAMES := {"Railgun": ["Railgun", "Small gun"], "Torpedo": ["Torpedo
 const LETTERS := {"R": "Railgun", "T": "Torpedo", "B": "Bulwark"}
 const PLAN_NAMES := {
 	"Never adapts": "Even mix of the three ships, never adapts",
-	"Income first": "Income first (8 upgrades before any other ship)"
+	"Upgrades first": "Upgrades first (passive ones, before its 5th ship)"
 }
 # How a battle can be won, from the best win to the worst.
 const WINS := ["Wipeout", "Clear", "Close", "Pyrrhic"]
@@ -160,9 +160,8 @@ func _prices() -> String:
 	return _table([
 		["Rule", "Value"],
 		["Starting scrap", str(CrossfireMatch.START_SCRAP)],
-		["Income, each time a wave launches", str(CrossfireMatch.START_INCOME)],
+		["Income, each time a wave launches", "%d, and %d more for each ship in the wave" % [CrossfireMatch.BASE_INCOME, CrossfireMatch.SHIP_INCOME]],
 		["Any ship", str(CrossfireMatch.SHIP_COST)],
-		["Base upgrade", "%d, for +%d income per wave. No limit" % [CrossfireMatch.INCOME_UPGRADE_COST, CrossfireMatch.INCOME_UPGRADE]],
 		["Selling a ship that has fought", str(roundi(CrossfireMatch.SHIP_COST * CrossfireMatch.REFUND))],
 		["Selling a ship bought since the last wave", "%d, so that a mistake costs nothing" % CrossfireMatch.SHIP_COST],
 		["Largest fleet", "%d ships" % CrossfireMatch.MAX_SHIPS]

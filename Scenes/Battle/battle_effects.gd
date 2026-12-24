@@ -14,6 +14,9 @@ const CHARGE_TIME := 0.22
 const BEAM_GROW_TIME := 0.04
 const BEAM_TIME := 0.22
 const ACTIVE_TIME := 0.5
+# A Piercing beam: it charges, then fires. Its damage shows when it fires.
+const PIERCE_CHARGE := 0.2
+const PIERCE_TIME := 0.35
 const BULLET_SPEED := 1600.0
 const BLAST_TIME := 0.4
 const NUMBER_TIME := 0.9
@@ -65,11 +68,17 @@ func blast(at: Vector2, radius: float, side: String) -> void:
 	blasts.append({"at": center, "radius": edge.x - center.x, "color": PrototypeShipData.SHOT_COLORS[side], "elapsed": 0.0})
 
 
-# A Piercing beam. Everything in units.
-func pierce(from: Vector2, to: Vector2, half_width: float, side: String) -> void:
-	var start: Vector2 = unit_to_screen.call(from)
-	var width: float = start.distance_to(unit_to_screen.call(from + Vector2(half_width * 2.0, 0)))
-	beams.append({"from": start, "to": unit_to_screen.call(to), "width": width, "color": PrototypeShipData.SHOT_COLORS[side], "elapsed": 0.0})
+# A Piercing beam. aim and half_width in units.
+func pierce(source: Dictionary, aim: Vector2, half_width: float) -> void:
+	var width: float = _screen_pos(source).distance_to(_offset_pos(source, Vector2(half_width * 2.0, 0)))
+	beams.append({"source": source, "aim": aim, "width": width, "hits": [], "landed": false, "elapsed": 0.0})
+
+
+# One of the ships hit by the beam its source has just fired.
+func add_pierce_hit(source: Dictionary, target: Dictionary, hit: RefCounted) -> void:
+	for beam in beams:
+		if is_same(beam["source"], source) and not beam["landed"]:
+			beam["hits"].append([target, hit])
 
 
 # aim: from the ship to the end of the cone. angle: either side, in degrees.
@@ -123,6 +132,12 @@ func advance(delta: float) -> void:
 			shot["landed"] = true
 			impacts.append({"at": _target_point(shot), "color": _color(shot["source"]), "size": 0.4 if shot["look"] == "bullet" else 1.0, "elapsed": 0.0})
 			shot_landed.emit(shot["target"], shot["hit"])
+	for beam in beams:
+		if not beam["landed"] and beam["elapsed"] >= PIERCE_CHARGE:
+			beam["landed"] = true
+			for pair in beam["hits"]:
+				impacts.append({"at": _screen_pos(pair[0]), "color": _color(beam["source"]), "size": 2.5, "elapsed": 0.0})
+				shot_landed.emit(pair[0], pair[1])
 	for effect in impacts + blasts + volleys + explosions + numbers + beams + shield_waves:
 		effect["elapsed"] += delta
 
@@ -131,7 +146,7 @@ func advance(delta: float) -> void:
 	blasts = blasts.filter(func(e): return e["elapsed"] < BLAST_TIME)
 	volleys = volleys.filter(func(v): return v["elapsed"] < CHARGE_TIME + VOLLEY_TIME)
 	numbers = numbers.filter(func(e): return e["elapsed"] < NUMBER_TIME)
-	beams = beams.filter(func(e): return e["elapsed"] < ACTIVE_TIME)
+	beams = beams.filter(func(e): return e["elapsed"] < PIERCE_CHARGE + PIERCE_TIME)
 	shield_waves = shield_waves.filter(func(e): return e["elapsed"] < ACTIVE_TIME)
 	explosions = explosions.filter(func(e): return _explosion_frame(e) < _explosion_frame_count(e))
 	queue_redraw()
@@ -145,10 +160,7 @@ func _draw() -> void:
 	for volley in volleys:
 		_draw_volley(volley)
 	for beam in beams:
-		var fade = 1.0 - (beam["elapsed"] / ACTIVE_TIME)
-		draw_line(beam["from"], beam["to"], Color(beam["color"], 0.3 * fade), beam["width"])
-		draw_line(beam["from"], beam["to"], Color(beam["color"], 0.8 * fade), beam["width"] * 0.4)
-		draw_line(beam["from"], beam["to"], Color(1, 1, 1, fade), beam["width"] * 0.15)
+		_draw_pierce(beam)
 	for wave in shield_waves:
 		var t = wave["elapsed"] / ACTIVE_TIME
 		var radius = wave["aim"].length() * (1.0 - pow(1.0 - t, 3.0))
@@ -174,6 +186,33 @@ func _draw() -> void:
 		draw_circle(impact["at"], lerpf(8.0, 2.0, t) * impact["size"], Color(1, 1, 1, 1.0 - t))
 	for number in numbers:
 		_draw_number(number)
+
+
+# A growing ball of energy on the ship, then a ray as wide as the area it hits.
+func _draw_pierce(beam: Dictionary) -> void:
+	var from = _screen_pos(beam["source"])
+	var end = _offset_pos(beam["source"], beam["aim"])
+	var color = _color(beam["source"])
+	var width: float = beam["width"]
+	if beam["elapsed"] < PIERCE_CHARGE:
+		var t = beam["elapsed"] / PIERCE_CHARGE
+		draw_line(from, end, Color(color, 0.15 + (0.35 * t)), 2.0)
+		for i in range(12):
+			var direction = Vector2.from_angle((TAU * i / 12.0) + (t * 3.0))
+			draw_circle(from + (direction * 70.0 * (1.0 - fmod(t + (i * 0.23), 1.0))), 3.5, Color(color, 0.4 + (0.6 * t)))
+		draw_circle(from, 34.0 * t, Color(color, 0.35))
+		draw_circle(from, 22.0 * t, color)
+		draw_circle(from, 12.0 * t, Color.WHITE)
+		return
+	var elapsed = beam["elapsed"] - PIERCE_CHARGE
+	var fade = clampf(2.0 * (1.0 - (elapsed / PIERCE_TIME)), 0.0, 1.0) # Full for the first half.
+	var to = from.lerp(end, minf(elapsed / BEAM_GROW_TIME, 1.0))
+	var pulse = 0.85 + (0.15 * sin(elapsed * 90.0))
+	draw_line(from, to, Color(color, 0.3 * fade), width)
+	draw_line(from, to, Color(color, 0.85 * fade), width * 0.5 * pulse * fade)
+	draw_line(from, to, Color(1, 1, 1, fade), width * 0.25 * pulse * fade)
+	draw_circle(from, 26.0 * fade, Color(color, 0.7 * fade))
+	draw_circle(from, 14.0 * fade, Color(1, 1, 1, fade))
 
 
 func _draw_number(number: Dictionary) -> void:

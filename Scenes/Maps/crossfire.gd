@@ -65,13 +65,18 @@ const MAX_FRAME_TIME := 0.1
 # Aiming slows time down, but only for a few real seconds.
 const AIM_SPEED := 0.2
 const AIM_TIME := 3.0
+# After the player fires, time stays slow until the damage is done: how fast it runs, and how long
+# it stays slow in battle time. Then it returns to normal little by little.
+const FIRE_SPEED := {"line": 0.25, "circle": 0.4, "shield": 0.25}
+const FIRE_TIME := {"line": 0.5, "circle": 1.2, "shield": 0.35}
+const SPEED_UP_TIME := 0.5 # Real seconds.
 const AIM_PICK_DISTANCE := 70.0 # In units.
 const AIM_CANCEL_DISTANCE := 40.0
 const NOTICE_TIME := 1.5
 const ANY_OPPONENT := "Surprise me"
 
 enum Phase { SETUP, COMBAT, RESULT }
-enum Shop { SHIPS, PASSIVES, ACTIVES, BASE }
+enum Shop { SHIPS, PASSIVES, ACTIVES, DEFENSE }
 
 var phase := Phase.SETUP
 var paused := false
@@ -81,7 +86,6 @@ var opponent_choice := ANY_OPPONENT
 var opponent_style := ""
 # What the player had bought when the match started, restored by "Play again".
 var starting_ships: Array = [] # {"type", "place"}
-var starting_upgrades := 0
 var starting_passives: Array = []
 var starting_turrets: Array = [] # Places.
 
@@ -95,6 +99,10 @@ var ghost_type := ""
 var turret_drag := {}
 var active_drag := {} # The active upgrade being dragged to a ship: {"type", "at"}.
 var aim := {} # The active upgrade being aimed: {"ship", "at", "elapsed"}.
+
+var time_speed := 1.0 # Of the battle, on screen only. 1 is normal.
+var slow_speed := 1.0 # While a shot of the player lands.
+var slow_left := 0.0 # In battle time.
 
 var battle_view: BattleView
 var ghost_layer: Node2D
@@ -117,7 +125,6 @@ var scrap_label: Label
 var income_label: Label
 var hint_label: Label
 var opponent_select: OptionButton
-var income_button: Button
 var start_button: Button
 var result_panel: PanelContainer
 var result_title: Label
@@ -193,7 +200,7 @@ func _build_ui() -> void:
 	income_label = _add_label(Rect2(SPAWN_WIDTH + 16.0, 784, 180, 30), 18)
 	hint_label = _add_label(Rect2(CARD_LEFT + 60.0, 742, 820, 76), 18)
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	for tab in [[Shop.SHIPS, "Ships"], [Shop.PASSIVES, "Passive"], [Shop.ACTIVES, "Active"], [Shop.BASE, "Base"]]:
+	for tab in [[Shop.SHIPS, "Ships"], [Shop.PASSIVES, "Passive"], [Shop.ACTIVES, "Active"], [Shop.DEFENSE, "Defense"]]:
 		var button = _add_button(Rect2(SPAWN_WIDTH + 16.0, CARD_TOP + (tab[0] * 58.0), 156, 52), 20, _open_shop.bind(tab[0]))
 		button.text = tab[1]
 		button.toggle_mode = true
@@ -207,10 +214,7 @@ func _build_ui() -> void:
 		_build_card(Shop.SHIPS, i, type, type, SHIP_TEXTS[type], CrossfireMatch.SHIP_COST)
 		_build_card(Shop.PASSIVES, i, type, passive["name"], passive["text"], CrossfireMatch.PASSIVE_COST)
 		_build_card(Shop.ACTIVES, i, type, active["name"], active["text"], CrossfireMatch.ACTIVE_COST)
-	_build_card(Shop.BASE, 1, "Turret", "Sentry", "Defends until destroyed\nThen pays the enemy %d scrap" % CrossfireMatch.TURRET_BOUNTY, CrossfireMatch.TURRET_COST)
-	income_button = _add_button(_card_rect(0), 20, _on_income_pressed)
-	tab_nodes[Shop.BASE].append(income_button)
-	income_button.text = "Upgrade base\n\n+%d scrap per wave\n%d scrap" % [CrossfireMatch.INCOME_UPGRADE, CrossfireMatch.INCOME_UPGRADE_COST]
+	_build_card(Shop.DEFENSE, 0, "Turret", "Sentry", "Defends until destroyed\nThen pays the enemy %d scrap" % CrossfireMatch.TURRET_BOUNTY, CrossfireMatch.TURRET_COST)
 
 	# Menu
 	var menu = Rect2(MENU_LEFT + 20.0, BOTTOM_TOP + 20.0, SCREEN_SIZE.x - MENU_LEFT - 40.0, 0.0)
@@ -337,6 +341,8 @@ func _new_match() -> void:
 	phase = Phase.SETUP
 	paused = false
 	accumulator = 0.0
+	time_speed = 1.0
+	slow_left = 0.0
 	fog = 1.0
 	base_shots.clear()
 	notices.clear()
@@ -344,8 +350,6 @@ func _new_match() -> void:
 	battle_view.clear()
 	result_panel.visible = false
 	opponent_select.disabled = false
-	for i in range(starting_upgrades):
-		game.buy_income(game.player)
 	for ship in starting_ships:
 		var bought = game.buy(game.player, ship["type"], ship["place"])
 		if bought != null and ship["has_active"]:
@@ -373,7 +377,6 @@ func _on_start_pressed() -> void:
 		starting_ships = game.player.ships.map(func(ship): return {"type": ship.type, "place": ship.place, "has_active": ship.has_active})
 		starting_passives = game.player.passives.duplicate()
 		starting_turrets = game.player.turrets.map(func(turret): return turret.place)
-		starting_upgrades = (game.player.income - CrossfireMatch.START_INCOME) / CrossfireMatch.INCOME_UPGRADE
 		opponent_style = CrossfireAI.STYLES.keys().pick_random() if opponent_choice == ANY_OPPONENT else opponent_choice
 		game.controllers = [CrossfireAI.new(false, CrossfireAI.STYLES[opponent_style], randi())]
 		opponent_select.disabled = true
@@ -385,12 +388,6 @@ func _on_retry_pressed() -> void:
 	_new_match()
 
 
-func _on_income_pressed() -> void:
-	if phase != Phase.RESULT:
-		game.buy_income(game.player)
-		_refresh()
-
-
 func _go_to_menu() -> void:
 	get_tree().change_scene_to_file("res://Scenes/Menus/start_screen.tscn")
 
@@ -399,8 +396,8 @@ func _process(delta: float) -> void:
 	if not paused:
 		if not aim.is_empty():
 			aim["elapsed"] += delta
-			if aim["elapsed"] < AIM_TIME:
-				delta *= AIM_SPEED
+		delta *= _update_time_speed(delta)
+		slow_left = maxf(0.0, slow_left - delta)
 		if phase == Phase.COMBAT:
 			accumulator += minf(delta, MAX_FRAME_TIME)
 			while accumulator >= CombatSim.FIXED_DT and phase == Phase.COMBAT:
@@ -417,6 +414,15 @@ func _process(delta: float) -> void:
 		var is_hidden = phase != Phase.RESULT and not game.is_near_enemy_base(game.player)
 		fog = move_toward(fog, 1.0 if is_hidden else 0.0, delta * FOG_SPEED)
 	_refresh()
+
+
+# Slows down at once, and speeds up smoothly.
+func _update_time_speed(real_delta: float) -> float:
+	var wanted = slow_speed if slow_left > 0.0 else 1.0
+	if not aim.is_empty() and aim["elapsed"] < AIM_TIME:
+		wanted = minf(wanted, AIM_SPEED)
+	time_speed = wanted if wanted < time_speed else move_toward(time_speed, wanted, real_delta / SPEED_UP_TIME)
+	return time_speed
 
 
 func _step_match() -> void:
@@ -481,19 +487,18 @@ func _refresh() -> void:
 	layout_labels["enemy"].text = "Enemy: hidden" if game.wave == 0 else ("Enemy: next wave" if game.player.has_scouted else "Enemy: last wave")
 
 	scrap_label.text = "%d scrap" % game.player.scrap
-	income_label.text = "+%d per wave" % game.player.income
+	income_label.text = "+%d per wave" % game.income(game.player)
 	hint_label.text = _hint()
 	for tab in shop_tabs:
 		shop_tabs[tab].set_pressed_no_signal(tab == shop)
 	for tab in tab_nodes:
 		for node in tab_nodes[tab]:
 			node.visible = tab == shop
-			node.modulate = Color.WHITE if tab == Shop.PASSIVES or _can_afford(tab) or node == income_button else Color(1, 1, 1, 0.35)
+			node.modulate = Color.WHITE if tab == Shop.PASSIVES or _can_afford(tab) else Color(1, 1, 1, 0.35)
 	for type in price_labels[Shop.PASSIVES]:
 		var is_owned = type in game.player.passives
 		price_labels[Shop.PASSIVES][type].text = "Owned" if is_owned else "%d scrap" % CrossfireMatch.PASSIVE_COST
 		price_labels[Shop.PASSIVES][type].modulate.a = 1.0 if is_owned or game.can_buy_passive(game.player, type) else 0.35
-	income_button.disabled = phase == Phase.RESULT or not game.can_buy_income(game.player)
 	start_button.text = "Start" if phase == Phase.SETUP else ("Resume" if paused else "Pause")
 	start_button.disabled = phase == Phase.RESULT or (phase == Phase.SETUP and game.player.ships.is_empty())
 	_refresh_layouts()
@@ -514,9 +519,9 @@ func _hint() -> String:
 			return "Improves every ship of a type, from the next wave to the end of the match.\nThe enemy has: %s" % (", ".join(known) if known else "none that you have seen")
 		Shop.ACTIVES:
 			return "Click a ship of your fleet to load its upgrade for the next wave: %d of %d. In combat, drag from a glowing ship to aim, and release to fire." % [game.count_actives(game.player), CrossfireMatch.MAX_ACTIVES]
-		Shop.BASE:
-			return "A better base earns more scrap with every wave.\nDrag a Sentry to the combat area, in front of your base: %d of %d." % [game.player.turrets.size(), CrossfireMatch.MAX_TURRETS]
-	return "Drag a ship onto your fleet layout to buy it. Drag one of your ships back here to sell it."
+		Shop.DEFENSE:
+			return "Sentries protect your base, but bring no income.\nDrag a Sentry to the combat area, in front of your base: %d of %d." % [game.player.turrets.size(), CrossfireMatch.MAX_TURRETS]
+	return "Every ship brings %d more scrap with each wave. Drag a ship onto your fleet layout to buy it. Drag one of your ships back here to sell it." % CrossfireMatch.SHIP_INCOME
 
 
 func _can_afford(tab: Shop) -> bool:
@@ -525,7 +530,7 @@ func _can_afford(tab: Shop) -> bool:
 			return game.can_buy_ship(game.player)
 		Shop.ACTIVES:
 			return game.player.ships.any(func(ship): return game.can_load_active(game.player, ship))
-		Shop.BASE:
+		Shop.DEFENSE:
 			return game.can_buy_turret(game.player)
 	return true
 
@@ -647,8 +652,8 @@ func _begin_drag(point: Vector2) -> void:
 	var ship = _ship_at(point)
 	if ship != null:
 		drag = {"type": ship.type, "ship": ship, "offset": _layout_to_screen(true, ship.place) - point}
-	elif shop == Shop.BASE:
-		if _card_rect(1).has_point(point) and game.can_buy_turret(game.player):
+	elif shop == Shop.DEFENSE:
+		if _card_rect(0).has_point(point) and game.can_buy_turret(game.player):
 			turret_drag = {"turret": null, "at": point}
 	else:
 		for i in range(PrototypeShipData.SHIP_TYPE_ORDER.size()):
@@ -730,7 +735,10 @@ func _finish_other_drags(point: Vector2) -> void:
 		active_drag = {}
 	elif not aim.is_empty():
 		if _aim_offset().length() >= AIM_CANCEL_DISTANCE:
-			game.sim.use_active(aim["ship"], _aim_offset())
+			if game.sim.use_active(aim["ship"], _aim_offset()):
+				var shape = PrototypeShipData.ACTIVES[aim["ship"].type]["shape"]
+				slow_speed = FIRE_SPEED[shape]
+				slow_left = FIRE_TIME[shape]
 		aim = {}
 
 
@@ -828,7 +836,7 @@ func _draw() -> void:
 	if game.wave == 0:
 		var hidden = _layout_rect(false)
 		draw_string(ThemeDB.fallback_font, Vector2(hidden.position.x, hidden.get_center().y + 24.0), "?", HORIZONTAL_ALIGNMENT_CENTER, hidden.size.x, 70, Color(1, 1, 1, 0.3))
-	for i in ([1] if shop == Shop.BASE else [0, 1, 2]):
+	for i in ([0] if shop == Shop.DEFENSE else [0, 1, 2]):
 		var is_owned = shop == Shop.PASSIVES and PrototypeShipData.SHIP_TYPE_ORDER[i] in game.player.passives
 		draw_rect(_card_rect(i), Color(0.08, 0.22, 0.16, 0.7), true)
 		draw_rect(_card_rect(i), Color(GOLD, 0.9) if is_owned else Color(0.7, 1.0, 0.82, 0.55), false, 3.0 if is_owned else 2.0)

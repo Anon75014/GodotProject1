@@ -5,12 +5,11 @@ extends RefCounted
 # A style is a set of numbers, so that a program can tune them later:
 #   mix               share of each ship type it wants when it knows nothing
 #   counter           how strongly it shifts towards the counters of what it saw (0: never)
-#   max_upgrades      income upgrades it wants
-#   upgrade_at_fleet  ships it wants before each of these upgrades
 #   sells             whether it replaces ships it has too many of
 #   passives          passive upgrades it wants, most common ship type first
 #   passive_at_fleet  ships it wants before them
 #   turrets           turrets it buys in the whole match, once its fleet has turret_at_fleet ships
+#   turrets_first     whether it buys turrets before passive upgrades (no if not given)
 #   actives           active upgrades it loads for each wave, once its fleet is full
 
 const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd")
@@ -19,11 +18,11 @@ const Placement = preload("res://Scenes/Battle/placement.gd")
 
 const STYLES := {
 	# Ships first, no investment.
-	"Aggressor": {"mix": {"Railgun": 0.4, "Torpedo": 0.2, "Bulwark": 0.4}, "counter": 0.5, "max_upgrades": 0, "upgrade_at_fleet": 10, "sells": false, "passives": 3, "passive_at_fleet": 10, "turrets": 0, "turret_at_fleet": 10, "actives": 2},
-	# Invests early, then outspends you.
-	"Builder": {"mix": {"Railgun": 0.3, "Torpedo": 0.3, "Bulwark": 0.4}, "counter": 0.5, "max_upgrades": 4, "upgrade_at_fleet": 2, "sells": false, "passives": 3, "passive_at_fleet": 8, "turrets": 2, "turret_at_fleet": 10, "actives": 1},
+	"Aggressor": {"mix": {"Railgun": 0.4, "Torpedo": 0.2, "Bulwark": 0.4}, "counter": 0.5, "sells": false, "passives": 3, "passive_at_fleet": 10, "turrets": 0, "turret_at_fleet": 10, "actives": 2},
+	# Protects its base with Sentries before anything else, once its fleet is full.
+	"Defender": {"mix": {"Railgun": 0.4, "Torpedo": 0.2, "Bulwark": 0.4}, "counter": 0.5, "sells": false, "passives": 3, "passive_at_fleet": 10, "turrets": 2, "turret_at_fleet": 10, "turrets_first": true, "actives": 2},
 	# Answers what it sees, and sells what no longer works.
-	"Adapter": {"mix": {"Railgun": 0.33, "Torpedo": 0.33, "Bulwark": 0.33}, "counter": 0.6, "max_upgrades": 1, "upgrade_at_fleet": 5, "sells": true, "passives": 3, "passive_at_fleet": 10, "turrets": 1, "turret_at_fleet": 10, "actives": 2}
+	"Adapter": {"mix": {"Railgun": 0.33, "Torpedo": 0.33, "Bulwark": 0.33}, "counter": 0.6, "sells": true, "passives": 3, "passive_at_fleet": 10, "turrets": 1, "turret_at_fleet": 10, "actives": 2}
 }
 # When it shops, in seconds after a launch. It shops again as soon as it scouts the next wave.
 const SHOPPING_TIME := 8.0
@@ -80,17 +79,13 @@ func steps_to_next_action(game) -> int:
 func _shop(game, side) -> void:
 	var wanted := wanted_shares(game.known_ships(side))
 	while true:
-		var upgrades: int = (side.income - game.START_INCOME) / game.INCOME_UPGRADE
-		if upgrades < style["max_upgrades"] and side.ships.size() >= style["upgrade_at_fleet"]:
-			if not game.buy_income(side):
-				return # Saves for it.
-			continue
+		var wants_turret: bool = _turrets_bought < style.get("turrets", 0) and side.turrets.size() < game.MAX_TURRETS and side.ships.size() >= style["turret_at_fleet"]
 		var passive := _next_passive(side)
-		if passive != "":
+		if passive != "" and not (wants_turret and style.get("turrets_first", false)):
 			if not game.buy_passive(side, passive):
 				return
 			continue
-		if _turrets_bought < style.get("turrets", 0) and side.turrets.size() < game.MAX_TURRETS and side.ships.size() >= style["turret_at_fleet"]:
+		if wants_turret:
 			if not _buy_turret(game, side):
 				return
 			continue

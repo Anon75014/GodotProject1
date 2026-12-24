@@ -22,11 +22,11 @@ const FLEET_SIZE := 8
 
 # Simple plans, added to the opponents of the game to look for one that always wins.
 const EXTRA_PLANS := {
-	"Income first": {"mix": {"Railgun": 0.33, "Torpedo": 0.33, "Bulwark": 0.33}, "counter": 0.5, "max_upgrades": 8, "upgrade_at_fleet": 0, "sells": false, "passives": 3, "passive_at_fleet": 10, "turrets": 1, "turret_at_fleet": 10, "actives": 2},
-	"Only Railguns": {"mix": {"Railgun": 1.0, "Torpedo": 0.0, "Bulwark": 0.0}, "counter": 0.0, "max_upgrades": 1, "upgrade_at_fleet": 5, "sells": false, "passives": 3, "passive_at_fleet": 10, "turrets": 1, "turret_at_fleet": 10, "actives": 2},
-	"Only Torpedo ships": {"mix": {"Railgun": 0.0, "Torpedo": 1.0, "Bulwark": 0.0}, "counter": 0.0, "max_upgrades": 1, "upgrade_at_fleet": 5, "sells": false, "passives": 3, "passive_at_fleet": 10, "turrets": 1, "turret_at_fleet": 10, "actives": 2},
-	"Only Bulwarks": {"mix": {"Railgun": 0.0, "Torpedo": 0.0, "Bulwark": 1.0}, "counter": 0.0, "max_upgrades": 1, "upgrade_at_fleet": 5, "sells": false, "passives": 3, "passive_at_fleet": 10, "turrets": 1, "turret_at_fleet": 10, "actives": 2},
-	"Never adapts": {"mix": {"Railgun": 0.33, "Torpedo": 0.33, "Bulwark": 0.33}, "counter": 0.0, "max_upgrades": 1, "upgrade_at_fleet": 5, "sells": false, "passives": 3, "passive_at_fleet": 10, "turrets": 1, "turret_at_fleet": 10, "actives": 2}
+	"Upgrades first": {"mix": {"Railgun": 0.33, "Torpedo": 0.33, "Bulwark": 0.33}, "counter": 0.5, "sells": false, "passives": 3, "passive_at_fleet": 4, "turrets": 1, "turret_at_fleet": 10, "actives": 2},
+	"Only Railguns": {"mix": {"Railgun": 1.0, "Torpedo": 0.0, "Bulwark": 0.0}, "counter": 0.0, "sells": false, "passives": 3, "passive_at_fleet": 10, "turrets": 1, "turret_at_fleet": 10, "actives": 2},
+	"Only Torpedo ships": {"mix": {"Railgun": 0.0, "Torpedo": 1.0, "Bulwark": 0.0}, "counter": 0.0, "sells": false, "passives": 3, "passive_at_fleet": 10, "turrets": 1, "turret_at_fleet": 10, "actives": 2},
+	"Only Bulwarks": {"mix": {"Railgun": 0.0, "Torpedo": 0.0, "Bulwark": 1.0}, "counter": 0.0, "sells": false, "passives": 3, "passive_at_fleet": 10, "turrets": 1, "turret_at_fleet": 10, "actives": 2},
+	"Never adapts": {"mix": {"Railgun": 0.33, "Torpedo": 0.33, "Bulwark": 0.33}, "counter": 0.0, "sells": false, "passives": 3, "passive_at_fleet": 10, "turrets": 1, "turret_at_fleet": 10, "actives": 2}
 }
 
 # For --upgrades: what one side has and the other does not. Both have 4 Railguns, 3 Torpedo ships and 3 Bulwarks.
@@ -129,7 +129,7 @@ func _play(job: Array, plans: Dictionary) -> String:
 	return "%s,%s,%d,%s,%d,%.1f,%.1f,%.1f,%d,%d,%d,%d,%.1f,%.1f" % [
 		job[0], job[1], job[2], ["", "a", "b", "draw"][game.result], game.wave, game.time(),
 		maxf(game.player.base_hp, 0.0), maxf(game.enemy.base_hp, 0.0),
-		game.player.ships.size(), game.enemy.ships.size(), game.player.income, game.enemy.income, early[0], early[1]
+		game.player.ships.size(), game.enemy.ships.size(), game.income(game.player), game.income(game.enemy), early[0], early[1]
 	]
 
 
