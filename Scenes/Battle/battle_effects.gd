@@ -13,6 +13,7 @@ const WeaponShape = preload("res://Scenes/Battle/weapon_shape.gd")
 const CHARGE_TIME := 0.22
 const BEAM_GROW_TIME := 0.04
 const BEAM_TIME := 0.22
+const ACTIVE_TIME := 0.5
 const BULLET_SPEED := 1600.0
 const BLAST_TIME := 0.4
 const NUMBER_TIME := 0.9
@@ -37,6 +38,8 @@ var impacts: Array = []
 var blasts: Array = []
 var volleys: Array = []
 var numbers: Array = []
+var beams: Array = [] # Piercing beams.
+var shield_waves: Array = []
 var torpedoes: Array = [] # The torpedoes in flight, from the simulation.
 var explosions: Array = []
 # Keeps textures alive: Godot renders them after _draw() has returned.
@@ -60,6 +63,19 @@ func blast(at: Vector2, radius: float, side: String) -> void:
 	var center: Vector2 = unit_to_screen.call(at)
 	var edge: Vector2 = unit_to_screen.call(at + Vector2(radius, 0))
 	blasts.append({"at": center, "radius": edge.x - center.x, "color": PrototypeShipData.SHOT_COLORS[side], "elapsed": 0.0})
+
+
+# A Piercing beam. Everything in units.
+func pierce(from: Vector2, to: Vector2, half_width: float, side: String) -> void:
+	var start: Vector2 = unit_to_screen.call(from)
+	var width: float = start.distance_to(unit_to_screen.call(from + Vector2(half_width * 2.0, 0)))
+	beams.append({"from": start, "to": unit_to_screen.call(to), "width": width, "color": PrototypeShipData.SHOT_COLORS[side], "elapsed": 0.0})
+
+
+# aim: from the ship to the end of the cone. angle: either side, in degrees.
+func shield_wave(from: Vector2, aim: Vector2, angle: float) -> void:
+	var start: Vector2 = unit_to_screen.call(from)
+	shield_waves.append({"from": start, "aim": unit_to_screen.call(from + aim) - start, "angle": deg_to_rad(angle), "elapsed": 0.0})
 
 
 func break_shield(ship: Dictionary) -> void:
@@ -91,6 +107,8 @@ func clear() -> void:
 	blasts.clear()
 	volleys.clear()
 	numbers.clear()
+	beams.clear()
+	shield_waves.clear()
 	torpedoes = []
 	explosions.clear()
 	queue_redraw()
@@ -105,7 +123,7 @@ func advance(delta: float) -> void:
 			shot["landed"] = true
 			impacts.append({"at": _target_point(shot), "color": _color(shot["source"]), "size": 0.4 if shot["look"] == "bullet" else 1.0, "elapsed": 0.0})
 			shot_landed.emit(shot["target"], shot["hit"])
-	for effect in impacts + blasts + volleys + explosions + numbers:
+	for effect in impacts + blasts + volleys + explosions + numbers + beams + shield_waves:
 		effect["elapsed"] += delta
 
 	shots = shots.filter(func(s): return not s["landed"] or (s["look"] == "beam" and s["elapsed"] < s["charge"] + BEAM_TIME))
@@ -113,6 +131,8 @@ func advance(delta: float) -> void:
 	blasts = blasts.filter(func(e): return e["elapsed"] < BLAST_TIME)
 	volleys = volleys.filter(func(v): return v["elapsed"] < CHARGE_TIME + VOLLEY_TIME)
 	numbers = numbers.filter(func(e): return e["elapsed"] < NUMBER_TIME)
+	beams = beams.filter(func(e): return e["elapsed"] < ACTIVE_TIME)
+	shield_waves = shield_waves.filter(func(e): return e["elapsed"] < ACTIVE_TIME)
 	explosions = explosions.filter(func(e): return _explosion_frame(e) < _explosion_frame_count(e))
 	queue_redraw()
 
@@ -124,6 +144,17 @@ func _draw() -> void:
 		_draw_blast(item)
 	for volley in volleys:
 		_draw_volley(volley)
+	for beam in beams:
+		var fade = 1.0 - (beam["elapsed"] / ACTIVE_TIME)
+		draw_line(beam["from"], beam["to"], Color(beam["color"], 0.3 * fade), beam["width"])
+		draw_line(beam["from"], beam["to"], Color(beam["color"], 0.8 * fade), beam["width"] * 0.4)
+		draw_line(beam["from"], beam["to"], Color(1, 1, 1, fade), beam["width"] * 0.15)
+	for wave in shield_waves:
+		var t = wave["elapsed"] / ACTIVE_TIME
+		var radius = wave["aim"].length() * (1.0 - pow(1.0 - t, 3.0))
+		var middle = wave["aim"].angle()
+		draw_arc(wave["from"], radius * 0.5, middle - wave["angle"], middle + wave["angle"], 32, Color(PrototypeShipData.SHIELD_COLOR, 0.25 * (1.0 - t)), radius)
+		draw_arc(wave["from"], radius, middle - wave["angle"], middle + wave["angle"], 32, Color(PrototypeShipData.SHIELD_COLOR, 1.0 - t), 5.0)
 	for torpedo in torpedoes:
 		_draw_torpedo(torpedo)
 	for shot in shots:
@@ -207,9 +238,13 @@ func _draw_torpedo(torpedo) -> void:
 	var to: Vector2 = unit_to_screen.call(Vector2(torpedo.target_x, torpedo.target_y))
 	var direction = at.direction_to(to)
 	var color: Color = PrototypeShipData.SHOT_COLORS[side]
+	if torpedo.is_aimed: # Where it will explode, so that both sides can see it coming.
+		var radius = to.distance_to(unit_to_screen.call(Vector2(torpedo.target_x + torpedo.weapon.splash_radius, torpedo.target_y)))
+		draw_circle(to, radius, Color(color, 0.12))
+		draw_arc(to, radius, 0.0, TAU, 48, Color(color, 0.8), 3.0)
 	draw_line(at, at - (direction * 26.0), Color(color, 0.35), 7.0)
 	draw_circle(at, 9.0, Color(color, 0.3))
-	_draw_sprite("torpedo", side, at, direction, 1.4, Time.get_ticks_msec() / 1000.0)
+	_draw_sprite("torpedo", side, at, direction, 2.4 if torpedo.is_aimed else 1.4, Time.get_ticks_msec() / 1000.0)
 
 
 # Sparks converge on a growing ball of energy at the weapon.

@@ -7,6 +7,7 @@ extends SceneTree
 # Options, after a "--":
 #   --matches=6    matches per pair of plans (default 6, about a minute)
 #   --workers=8    Godot processes to run at once (default 8)
+#   --upgrades     instead, one wave between two full fleets of the same ships, where one side has an upgrade
 #   --fleets       instead, fights between fleets of 8 ships, to compare with the win matrix at 4
 
 const CombatSim = preload("res://Scenes/Battle/combat_sim.gd")
@@ -21,16 +22,31 @@ const FLEET_SIZE := 8
 
 # Simple plans, added to the opponents of the game to look for one that always wins.
 const EXTRA_PLANS := {
-	"Income first": {"mix": {"Railgun": 0.33, "Torpedo": 0.33, "Bulwark": 0.33}, "counter": 0.5, "max_upgrades": 8, "upgrade_at_fleet": 0, "sells": false},
-	"Only Railguns": {"mix": {"Railgun": 1.0, "Torpedo": 0.0, "Bulwark": 0.0}, "counter": 0.0, "max_upgrades": 1, "upgrade_at_fleet": 5, "sells": false},
-	"Only Torpedo ships": {"mix": {"Railgun": 0.0, "Torpedo": 1.0, "Bulwark": 0.0}, "counter": 0.0, "max_upgrades": 1, "upgrade_at_fleet": 5, "sells": false},
-	"Only Bulwarks": {"mix": {"Railgun": 0.0, "Torpedo": 0.0, "Bulwark": 1.0}, "counter": 0.0, "max_upgrades": 1, "upgrade_at_fleet": 5, "sells": false},
-	"Never adapts": {"mix": {"Railgun": 0.33, "Torpedo": 0.33, "Bulwark": 0.33}, "counter": 0.0, "max_upgrades": 1, "upgrade_at_fleet": 5, "sells": false}
+	"Income first": {"mix": {"Railgun": 0.33, "Torpedo": 0.33, "Bulwark": 0.33}, "counter": 0.5, "max_upgrades": 8, "upgrade_at_fleet": 0, "sells": false, "passives": 3, "passive_at_fleet": 10, "turrets": 1, "turret_at_fleet": 10, "actives": 2},
+	"Only Railguns": {"mix": {"Railgun": 1.0, "Torpedo": 0.0, "Bulwark": 0.0}, "counter": 0.0, "max_upgrades": 1, "upgrade_at_fleet": 5, "sells": false, "passives": 3, "passive_at_fleet": 10, "turrets": 1, "turret_at_fleet": 10, "actives": 2},
+	"Only Torpedo ships": {"mix": {"Railgun": 0.0, "Torpedo": 1.0, "Bulwark": 0.0}, "counter": 0.0, "max_upgrades": 1, "upgrade_at_fleet": 5, "sells": false, "passives": 3, "passive_at_fleet": 10, "turrets": 1, "turret_at_fleet": 10, "actives": 2},
+	"Only Bulwarks": {"mix": {"Railgun": 0.0, "Torpedo": 0.0, "Bulwark": 1.0}, "counter": 0.0, "max_upgrades": 1, "upgrade_at_fleet": 5, "sells": false, "passives": 3, "passive_at_fleet": 10, "turrets": 1, "turret_at_fleet": 10, "actives": 2},
+	"Never adapts": {"mix": {"Railgun": 0.33, "Torpedo": 0.33, "Bulwark": 0.33}, "counter": 0.0, "max_upgrades": 1, "upgrade_at_fleet": 5, "sells": false, "passives": 3, "passive_at_fleet": 10, "turrets": 1, "turret_at_fleet": 10, "actives": 2}
 }
+
+# For --upgrades: what one side has and the other does not. Both have 4 Railguns, 3 Torpedo ships and 3 Bulwarks.
+const PURCHASES := {
+	"Nothing": {},
+	"Long barrels": {"passives": ["Railgun"]},
+	"Heavy warheads": {"passives": ["Torpedo"]},
+	"Escort shield": {"passives": ["Bulwark"]},
+	"The three passives": {"passives": ["Railgun", "Torpedo", "Bulwark"]},
+	"2 Piercing beams": {"actives": "Railgun"},
+	"2 Big torpedoes": {"actives": "Torpedo"},
+	"2 Shield waves": {"actives": "Bulwark"},
+	"1 Sentry": {"turrets": [375]},
+	"2 Sentries": {"turrets": [225, 525]}
+}
+const UPGRADE_HEADER := "purchase,seed,lost,destroyed,damage_taken,damage_dealt,turret_hp"
 
 
 func _initialize() -> void:
-	var options := {"matches": 6, "workers": 8, "worker": -1, "fleets": 0}
+	var options := {"matches": 6, "workers": 8, "worker": -1, "fleets": 0, "upgrades": 0}
 	for argument in OS.get_cmdline_user_args():
 		var parts := argument.trim_prefix("--").split("=")
 		if not options.has(parts[0]):
@@ -49,16 +65,16 @@ func _run_all(options: Dictionary) -> void:
 	var processes := []
 	for worker in range(options["workers"]):
 		var arguments := ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://Simulations/run_crossfire.gd", "--", "--worker=%d" % worker]
-		for option in ["matches", "workers", "fleets"]:
+		for option in ["matches", "workers", "fleets", "upgrades"]:
 			arguments.append("--%s=%d" % [option, options[option]])
 		processes.append(OS.create_process(OS.get_executable_path(), arguments))
 	while processes.any(func(id): return OS.is_process_running(id)):
 		OS.delay_msec(100)
 
 	var file := FileAccess.open(_path(options), FileAccess.WRITE)
-	file.store_line(FLEET_HEADER if options["fleets"] else MATCH_HEADER)
+	file.store_line(FLEET_HEADER if options["fleets"] else (UPGRADE_HEADER if options["upgrades"] else MATCH_HEADER))
 	for worker in range(options["workers"]):
-		var share_path := _share_path(worker)
+		var share_path := _share_path(options, worker)
 		var share := FileAccess.get_file_as_string(share_path)
 		if not share.ends_with("end\n"):
 			printerr("Worker %d did not finish" % worker)
@@ -68,19 +84,22 @@ func _run_all(options: Dictionary) -> void:
 
 
 func _run_share(options: Dictionary) -> void:
-	var file := FileAccess.open(_share_path(options["worker"]), FileAccess.WRITE)
-	var jobs := _fleet_jobs() if options["fleets"] else _match_jobs(options["matches"])
+	var file := FileAccess.open(_share_path(options, options["worker"]), FileAccess.WRITE)
+	var jobs := _fleet_jobs() if options["fleets"] else (_upgrade_jobs() if options["upgrades"] else _match_jobs(options["matches"]))
 	for i in range(options["worker"], jobs.size(), options["workers"]):
-		file.store_line(_fight(jobs[i]) if options["fleets"] else _play(jobs[i]))
+		file.store_line(_fight(jobs[i]) if options["fleets"] else _try_upgrade(jobs[i]) if options["upgrades"] else _play(jobs[i], _plans()))
 	file.store_line("end")
 
 
 func _path(options: Dictionary) -> String:
+	if options["upgrades"]:
+		return RESULTS_DIR + "crossfire_upgrades.csv"
 	return RESULTS_DIR + ("crossfire_fleets.csv" if options["fleets"] else "crossfire_matches.csv")
 
 
-func _share_path(worker: int) -> String:
-	return RESULTS_DIR + "crossfire_share_%d.tmp" % worker
+# Each kind of simulation has its own files, so that they can run at the same time.
+func _share_path(options: Dictionary, worker: int) -> String:
+	return "%s_%d.tmp" % [_path(options).trim_suffix(".csv"), worker]
 
 
 func _plans() -> Dictionary:
@@ -100,8 +119,7 @@ func _match_jobs(matches: int) -> Array:
 	return jobs
 
 
-func _play(job: Array) -> String:
-	var plans := _plans()
+func _play(job: Array, plans: Dictionary) -> String:
 	var game := CrossfireMatch.new()
 	game.controllers = [CrossfireAI.new(true, plans[job[0]], job[2] * 2), CrossfireAI.new(false, plans[job[1]], (job[2] * 2) + 1)]
 	# Base HP after 5 waves, to see how often the side ahead goes on to win.
@@ -149,3 +167,46 @@ func _fight(job: Array) -> String:
 			lost[0 if ship.is_player else 1] += 1
 	var fleet_name := func(fleet): return "%dR%dT%dB" % fleet
 	return "%s,%s,%d,%d,%d" % [fleet_name.call(job[0]), fleet_name.call(job[1]), job[2], lost[0], lost[1]]
+
+
+func _upgrade_jobs() -> Array:
+	var jobs := []
+	for i in range(80):
+		for purchase in PURCHASES:
+			jobs.append([purchase, i])
+	return jobs
+
+
+# Both formations change with each seed, and are the same for every purchase.
+func _try_upgrade(job: Array) -> String:
+	var game := CrossfireMatch.new()
+	var purchase: Dictionary = PURCHASES[job[0]]
+	var gunners := []
+	for side in [game.player, game.enemy]:
+		side.scrap = 100000
+		var ai := CrossfireAI.new(side.is_player, CrossfireAI.STYLES["Adapter"], (job[1] * 2) + int(side.is_player))
+		if side.is_player:
+			for type in purchase.get("passives", []):
+				game.buy_passive(side, type)
+		for type in ["Bulwark", "Bulwark", "Bulwark", "Torpedo", "Torpedo", "Torpedo", "Railgun", "Railgun", "Railgun", "Railgun"]:
+			ai._buy(game, side, type)
+		gunners.append(ai)
+	gunners[0]._form_escorts(game, game.player)
+	for ship in game.player.ships:
+		if ship.type == purchase.get("actives", ""):
+			game.load_active(game.player, ship)
+	for x in purchase.get("turrets", []):
+		game.buy_turret(game.player, Vector2(x, -300))
+	game.step()
+	var launched := game.launched.filter(func(ship): return ship.type != "Turret")
+	var turrets := game.launched.filter(func(ship): return ship.type == "Turret")
+	for ai in gunners: # They only aim: no more shopping.
+		ai._shopped_wave = 1
+		ai._scouted_wave = 1
+	game.controllers = gunners
+	game.run_to_end(2)
+	var count_lost := func(is_player): return launched.filter(func(ship): return ship.is_player == is_player and not ship.alive).size()
+	var turret_hp := 0.0
+	for turret in turrets:
+		turret_hp += maxf(turret.hp, 0.0) / turrets.size()
+	return "%s,%d,%d,%d,%.1f,%.1f,%.0f" % [job[0], job[1], count_lost.call(true), count_lost.call(false), CrossfireMatch.BASE_HP - game.player.base_hp, CrossfireMatch.BASE_HP - game.enemy.base_hp, turret_hp]

@@ -17,19 +17,27 @@ Combat rules and ship stats are the same as in Combat Test, except for these:
 1. Each side has a base, standing just in front of its spawn area. The front lines are further apart than in Combat Test, to make room for the bases. Fights are the same, only a little later.
 2. The whole fleet launches at the start, then again with every wave, with full HP and shield.
 3. A ship that reaches the enemy base hits it once and leaves the field.
-4. Damage to a base is multiplied by the share of HP the ship has left: a ship with half its HP does half the damage. Shields do not count.
+4. Damage to a base depends on the ship: its weight (full HP) and the explosives on board, times its share of HP left. A big ship hits hard by its weight, a Torpedo ship by its warheads, and an almost destroyed ship does almost nothing. Shields do not count.
 5. The match ends when a base reaches 0 HP. If both do in the same step, it is a draw. If the match reaches its longest duration, the base with more HP wins.
 
 <!-- generated: match -->
 | Rule | Value |
 |---|---|
 | Base HP | 400 |
-| Time between waves | 20 s |
-| Damage to a base by a ship with full HP | 10 |
-| Longest match | 8 min |
+| Time between waves | 25 s |
+| Damage to a base | 12% of (full HP + explosives), x share of HP left |
+| Longest match | 10 min |
 | Distance between the two front lines | 1400 units (Combat Test: 1000) |
 | Distance from a base to the front line behind it | 100 units |
 | Distance from the enemy front line at which a ship scouts | 500 units |
+<!-- end -->
+
+<!-- generated: base damage -->
+| Ship | Full HP | Explosives | Damage with full HP | With 10% of its HP |
+|---|---|---|---|---|
+| Railgun | 80 | 45 | 15 | 1.5 |
+| Torpedo ship | 45 | 115 | 19 | 1.9 |
+| Bulwark | 150 | 0 | 18 | 1.8 |
 <!-- end -->
 
 ### Scrap and shop
@@ -50,11 +58,68 @@ Combat rules and ship stats are the same as in Combat Test, except for these:
 - Moving a ship is free.
 - Destroying ships gives no scrap. The winning side already gains base damage and information.
 
+### Passive upgrades
+
+For a whole ship type, from the next wave to the end of the match, also for ships bought later. They only have advantages. [Decided]
+
+<!-- generated: passives -->
+200 scrap each.
+
+| Upgrade | Ship | Effect |
+|---|---|---|
+| Long barrels | Railgun | Its main gun reaches 700 units instead of 650 |
+| Heavy warheads | Torpedo ship | Its explosions are wider: 160 units instead of 120 |
+| Escort shield | Bulwark | Gives a 25 shield to the nearest ship right behind it, at most 150 units away |
+<!-- end -->
+
+- **Escort shield:** each Bulwark protects one ship, and no ship is protected twice. The fleet layout links the two with a blue line.
+- The passive upgrades of the enemy's last wave are written in the shop.
+
+### Active upgrades
+
+For one ship, in the next wave only. [Decided] The player drags from the glowing ship to aim, and releases the mouse to fire.
+
+<!-- generated: actives -->
+50 scrap each, at most 2 per wave.
+
+| Upgrade | Ship | Aim | Effect |
+|---|---|---|---|
+| Piercing beam | Railgun | Line: 900 long, 80 wide, up to 60 degrees from straight ahead | 60 damage to every enemy on it |
+| Big torpedo | Torpedo ship | Circle: radius 150, up to 500 units away | Explodes after 1 s: 80 damage to every enemy inside |
+| Shield wave | Bulwark | Cone: 300 long, 45 degrees either side, any direction | Gives a 40 shield to every ally inside, Sentries included |
+<!-- end -->
+
+- Time slows to 20% while aiming, for 3 real seconds at most. After that, the player can still aim, at normal speed.
+- A right click, Escape, or releasing close to the ship cancels the aim. The upgrade is kept.
+- It is lost if the ship is destroyed or leaves the field first. Cancelling it before the launch gives the full price back.
+- Frontal armor counts against a Piercing beam, not against a Big torpedo.
+- While aiming a Big torpedo, white circles show where the enemies will be when it explodes. Both sides see where a Big torpedo will land.
+- Enemy ships with an active upgrade glow in red.
+
+### Turret: the Sentry
+
+Defense only: it earns nothing, never attacks the base, and stays until destroyed. [Decided]
+
+<!-- generated: turret -->
+| Rule | Value |
+|---|---|
+| Price | 150. At most 2 at a time |
+| Place | 200 to 400 units in front of its own front line |
+| HP | 350 |
+| Weapon | 15 damage every 1 s, up to 250 units all around |
+| Paid to the enemy when destroyed | 75 scrap |
+| Seen by the enemy | Once a ship comes within 800 units |
+<!-- end -->
+
+- It appears with the next wave. Until then, it can be moved, or cancelled for its full price. After that, it cannot be moved or sold.
+- Damage stays from one wave to the next, and there is no repair.
+- Enemies aim at it like at any ship: after their priority target, the nearest first. So it also draws shots away from the fleet.
+
 ### Fog of war
 
 - The enemy's next wave is hidden, including the first one.
 - Every ship is visible once it has launched, so each side always knows the opponent's last wave.
-- When one of its ships gets close enough to the enemy's front line, a side sees the enemy's next wave, until it launches. This happens 11 to 14 s after a launch and leaves 6 to 9 s to react.
+- When one of its ships gets close enough to the enemy's front line, a side sees the enemy's next wave, until it launches. This happens 11 to 14 s after a launch and leaves 11 to 14 s to react.
 - The enemy base and its surroundings are hidden, unless one of the player's ships is that close. Its HP is always shown.
 
 ### Opponents
@@ -63,9 +128,11 @@ Scripted, in `Scenes/Battle/crossfire_ai.gd`. They follow the same rules and the
 
 | Opponent | Style |
 |---|---|
-| Aggressor | Buys only ships |
-| Builder | Upgrades its base four times, starting with 2 ships |
-| Adapter | Counters what it saw, and sells ships that no longer work |
+| Aggressor | Ships first, then passive upgrades, then two active upgrades per wave. No base upgrade, no Sentry |
+| Builder | Upgrades its base four times, starting with 2 ships. Then passive upgrades, two Sentries and one active upgrade per wave |
+| Adapter | Counters what it saw, and sells ships that no longer work. Then passive upgrades, one Sentry and two active upgrades per wave |
+
+They use an active upgrade as soon as it touches two ships, or one if the ship may not get another chance. They ignore enemies too far away for the player to see them.
 
 ### Screen
 
@@ -77,7 +144,9 @@ Scripted, in `Scenes/Battle/crossfire_ai.gd`. They follow the same rules and the
 - The **fleet layout** is where the next wave is prepared. It moves to the spawn area when the wave launches. Beside it, a second small layout shows what is known of the enemy: its last wave, or its next one after scouting.
 - Drag a ship from the shop to the fleet layout to buy it, inside the layout to move it, and back onto the shop to sell it.
 - While a ship is held with the mouse, the spawn area shows where it will start, with its range.
-- The shop has two tabs: **Ships** and **Base**. More can be added for upgrades and branches.
+- The shop has four tabs: **Ships**, **Passive**, **Active** and **Base**. Sentries are in Base.
+- With the Active tab open, click a ship of the fleet to load its upgrade, and again to cancel it. The card can also be dragged onto the ship.
+- Drag a Sentry from the shop to the combat area. Its zone and its range are shown.
 - Space or the button pauses.
 - "Play again" restores the starting purchases. "Surprise me" picks an opponent at random and names it at the end.
 
@@ -94,20 +163,17 @@ Scripted, in `Scenes/Battle/crossfire_ai.gd`. They follow the same rules and the
 - The enemy base is hidden unless a player ship is close. [Decided]
 - The fleet is prepared in its own area, separate from the combat area. [Decided]
 - The opponent is scripted at first, with the same rules and information as the player. [Decided in principle]
-- One match lasts 4 to 5 minutes. [To test]
+- One match lasts up to about 10 minutes, or 20 waves. [To test]
 
-**Why a wave every 20 s.** The time between waves decides what kind of game it is:
-
-| Time between waves | What happens |
-|---|---|
-| 20 s | Waves never meet. Each wave is a separate fight, and with the same two fleets it always gives the same result. |
-| 10 s | Survivors meet the next wave, already damaged. More than half of the pairs of different fleets then never damage a base. |
+**Why a wave every 25 s.** With 20 s, there was too little time to think about placement. Waves never meet: each one is a separate fight. With 10 s, survivors met the next wave, already damaged, and more than half of the pairs of different fleets never damaged a base. Perhaps 30 s later. [To test]
 
 ### In the code
 
 | File | What it does |
 |---|---|
-| `Scenes/Battle/crossfire_match.gd` | Waves, bases, prices and scouting, with no graphics |
+| `Scenes/Battle/crossfire_match.gd` | Waves, bases, prices, turrets and scouting, with no graphics |
+| `Scenes/Battle/combat_sim.gd` | What active upgrades hit, along with the rest of combat |
+| `Custom_Ressources/PrototypeShipData.gd` | The numbers of the upgrades and the Sentry |
 | `Scenes/Battle/crossfire_ai.gd` | The opponents. They use the same functions as the player and see no more |
 | `Scenes/Maps/crossfire.gd` | The screen |
 | `Scenes/Battle/battle_view.gd` | Ships and shots on screen, shared with Combat Test |
@@ -116,20 +182,38 @@ Scripted, in `Scenes/Battle/crossfire_ai.gd`. They follow the same rules and the
 
 In this order:
 
-1. **Playtest** the second version. The table and the questions are in [STATUS.md](../STATUS.md#crossfire-playtest).
-2. **Ship upgrades:** one simple upgrade per ship first, bought in the shop, then the [branches](COMBAT.md#branches). Discuss prices and effects before building. [Decided in principle]
-3. **Trained opponent,** once the rules stop changing. It must beat the scripted ones. [Decided in principle]
+1. **Playtest** upgrades, the Sentry and the slower waves. The table and the questions are in [STATUS.md](../STATUS.md#crossfire-playtest).
+2. **Trained opponent,** once the rules stop changing. It must beat the scripted ones. [Decided in principle]
 
 ## Later and ideas
 
-**What to watch**
+### What to watch
 
 - Tension must come from the two base HP bars and from adapting to the enemy, since there is no front line.
 - Some equal fleets destroy each other completely, so neither base is ever hit.
 - If the army never changes, there is nothing to do.
 
-**Open questions**
+### Income per ship [Idea]
 
-- What is scrap for once a fleet is full? Ship upgrades are the first answer to try.
+Instead of base upgrades, each ship earns scrap every time it launches with a wave. Stronger ships earn less, which gives another way to balance them.
+
+[Simulated](BALANCE.md#income-per-ship): it is a useful balancing tool, but not worth adding until there is more to buy. It would replace base upgrades, which are [Decided] today.
+
+### More to buy in the shop
+
+**Rule for every addition** [Proposed]: it should change where the player wants to place ships. In playtests, placement is what makes the game stand out, even with full fleets: what matters is which ship faces which.
+
+Avoid upgrades that remove a ship's weakness or simply cover more of the field.
+
+Suggested order, now that upgrades and a turret exist [Proposed]:
+
+1. **One or two new ships with different prices,** for example a cheap, weak one that earns more. Income per ship becomes useful here.
+2. **A technology tree,** once there is enough content. It could lead to the [branches](COMBAT.md#branches).
+
+Another passive upgrade to try: a ship type changes which type it targets first.
+
+### Open questions
+
+- Are upgrades and Sentries enough to use scrap once a fleet is full?
 - Do ships gain levels and branches here, or are branches bought?
 - Is the [kamikaze](COMBAT.md#kamikaze) useful here, when ships come back with every wave?

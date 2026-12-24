@@ -3,17 +3,17 @@ extends RefCounted
 # The combat itself is CombatSim, unchanged. The game and the simulations must both use this file.
 #
 # Both sides play by the same rules. The player's screen and the scripted enemies call the same
-# functions: buy(), sell(), move() and buy_income().
+# functions: buy(), sell(), move(), buy_income(), buy_passive(), load_active(), buy_turret() and sim.use_active().
 
 const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd")
 const CombatSim = preload("res://Scenes/Battle/combat_sim.gd")
 const Placement = preload("res://Scenes/Battle/placement.gd")
 
-const WAVE_INTERVAL := 20.0
-const MAX_TIME := 480.0
+const WAVE_INTERVAL := 25.0
+const MAX_TIME := 600.0
 const BASE_HP := 400.0
-# Damage to a base by a ship with all its HP left.
-const BASE_DAMAGE := 10.0
+# Damage to a base: this share of the ship's full HP and explosives, times its share of HP left.
+const BASE_DAMAGE_RATE := 0.12
 # Between the two front lines. Longer than in Combat Test, but too far for any weapon: fights are the same.
 const FRONT_DISTANCE := 1400.0
 # A base stands in front of its side's front line. Enemy ships hit it at this distance from the line.
@@ -30,6 +30,16 @@ const INCOME_UPGRADE := 25
 const INCOME_UPGRADE_COST := 100
 # Share of the price given back for a ship that has already fought.
 const REFUND := 0.7
+const PASSIVE_COST := 200
+const ACTIVE_COST := 50
+const MAX_ACTIVES := 2 # Per wave.
+const TURRET_COST := 150
+const TURRET_BOUNTY := 75 # Paid to the opponent when it is destroyed.
+const MAX_TURRETS := 2
+# Where turrets go: how far in front of their own front line, in units.
+const TURRET_DEPTHS := Vector2(200.0, 400.0)
+# An enemy turret is hidden until a ship comes this close to it.
+const TURRET_SIGHT := 800.0
 
 enum Result { NONE, PLAYER, ENEMY, DRAW }
 
@@ -39,6 +49,14 @@ class OwnedShip:
 	var type: String
 	var place: Vector2
 	var is_new := true # Bought since the last wave: selling it gives back the full price.
+	var has_active := false # Its active upgrade is ready for the next wave.
+
+
+# Appears with the next wave, then stays until destroyed.
+class Turret:
+	var place: Vector2 # Like ships, so y is negative: in front of the front line.
+	var ship: CombatSim.Ship # Null until it has appeared.
+	var is_seen := false # By the opponent.
 
 
 class Fleet:
@@ -47,6 +65,9 @@ class Fleet:
 	var income := START_INCOME
 	var base_hp := BASE_HP
 	var ships: Array[OwnedShip] = []
+	var passives: Array[String] = [] # The ship types with their passive upgrade.
+	var last_passives: Array[String] = [] # Those of the last wave. The opponent knows them.
+	var turrets: Array[Turret] = []
 	var last_wave: Array[OwnedShip] = [] # Copies of the ships of the last wave. The opponent saw them.
 	# True once one of its ships has come close to the opposing base during this wave.
 	# Until the next launch, this side then sees the opponent's next wave.
@@ -71,6 +92,7 @@ var result := Result.NONE
 # What happened during the last step, for the display.
 var launched: Array[CombatSim.Ship] = []
 var base_hits: Array[BaseHit] = []
+var destroyed_turrets: Array[Turret] = []
 
 var _steps := 0
 var _wave_steps := roundi(WAVE_INTERVAL / CombatSim.FIXED_DT)
@@ -128,6 +150,7 @@ func sell_price(ship: OwnedShip) -> int:
 
 
 func sell(side: Fleet, ship: OwnedShip) -> void:
+	unload_active(side, ship)
 	side.scrap += sell_price(ship)
 	side.ships.erase(ship)
 
@@ -151,6 +174,96 @@ func buy_income(side: Fleet) -> bool:
 	return true
 
 
+func can_buy_passive(side: Fleet, type: String) -> bool:
+	return side.scrap >= PASSIVE_COST and type not in side.passives
+
+
+func buy_passive(side: Fleet, type: String) -> bool:
+	if not can_buy_passive(side, type):
+		return false
+	side.scrap -= PASSIVE_COST
+	side.passives.append(type)
+	return true
+
+
+func count_actives(side: Fleet) -> int:
+	return side.ships.filter(func(ship): return ship.has_active).size()
+
+
+func can_load_active(side: Fleet, ship: OwnedShip) -> bool:
+	return side.scrap >= ACTIVE_COST and not ship.has_active and count_actives(side) < MAX_ACTIVES
+
+
+# Buys the active upgrade of a ship, for the next wave only.
+func load_active(side: Fleet, ship: OwnedShip) -> bool:
+	if not can_load_active(side, ship):
+		return false
+	side.scrap -= ACTIVE_COST
+	ship.has_active = true
+	return true
+
+
+# Cancels it before the launch, for its full price.
+func unload_active(side: Fleet, ship: OwnedShip) -> void:
+	if ship.has_active:
+		ship.has_active = false
+		side.scrap += ACTIVE_COST
+
+
+func can_place_turret(side: Fleet, place: Vector2, moved: Turret = null) -> bool:
+	var others := side.turrets.filter(func(turret): return turret != moved).map(func(turret): return turret.place)
+	return -place.y >= TURRET_DEPTHS.x and -place.y <= TURRET_DEPTHS.y and Placement.is_far_enough(place, others)
+
+
+func can_buy_turret(side: Fleet) -> bool:
+	return side.scrap >= TURRET_COST and side.turrets.size() < MAX_TURRETS
+
+
+func buy_turret(side: Fleet, place: Vector2) -> Turret:
+	if not can_buy_turret(side) or not can_place_turret(side, place):
+		return null
+	side.scrap -= TURRET_COST
+	var turret := Turret.new()
+	turret.place = place
+	side.turrets.append(turret)
+	return turret
+
+
+# Only before it has appeared.
+func move_turret(side: Fleet, turret: Turret, place: Vector2) -> bool:
+	if turret.ship != null or not can_place_turret(side, place, turret):
+		return false
+	turret.place = place
+	return true
+
+
+func cancel_turret(side: Fleet, turret: Turret) -> void:
+	if turret.ship == null:
+		side.scrap += TURRET_COST
+		side.turrets.erase(turret)
+
+
+# Which ship each Bulwark protects with its Escort shield: {Bulwark: ship}. From left to right,
+# each takes the nearest ship behind it that has no escort yet.
+func escorts(side: Fleet) -> Dictionary:
+	var pairs := {}
+	if "Bulwark" not in side.passives:
+		return pairs
+	var bulwarks := side.ships.filter(func(ship): return ship.type == "Bulwark")
+	bulwarks.sort_custom(func(a, b): return a.place.x < b.place.x or (a.place.x == b.place.x and a.place.y < b.place.y))
+	for bulwark in bulwarks:
+		var best: OwnedShip = null
+		for ship in side.ships:
+			var distance: float = ship.place.distance_to(bulwark.place)
+			if ship.place.y <= bulwark.place.y or distance > PrototypeShipData.PASSIVES["Bulwark"]["escort_distance"] or ship in pairs.values():
+				continue
+			if best == null or distance < best.place.distance_to(bulwark.place) or (distance == best.place.distance_to(bulwark.place) and ship.place.x < best.place.x):
+				best = ship
+		if best != null:
+			pairs[bulwark] = best
+	return pairs
+
+
 # What a side knows of the opposing fleet: the next wave if it has scouted, the last one otherwise.
 func known_ships(side: Fleet) -> Array[OwnedShip]:
 	var other := opponent(side)
@@ -159,6 +272,10 @@ func known_ships(side: Fleet) -> Array[OwnedShip]:
 
 # --- Match ---
 
+func step_count() -> int:
+	return _steps
+
+
 func is_launch_due() -> bool:
 	return _steps % _wave_steps == 0
 
@@ -166,6 +283,7 @@ func is_launch_due() -> bool:
 func step() -> void:
 	launched = []
 	base_hits = []
+	destroyed_turrets = []
 	for controller in controllers:
 		controller.act(self)
 	if is_launch_due():
@@ -180,7 +298,22 @@ func step() -> void:
 			_hit_base(ship)
 		elif distance_left(ship) <= SCOUT_DISTANCE:
 			(player if ship.is_player else enemy).has_scouted = true
+	for side in [player, enemy]:
+		if not side.turrets.is_empty():
+			_check_turrets(side)
 	_check_end()
+
+
+func _check_turrets(side: Fleet) -> void:
+	for turret in side.turrets.duplicate():
+		if turret.ship == null:
+			continue
+		if not turret.ship.alive:
+			side.turrets.erase(turret)
+			opponent(side).scrap += TURRET_BOUNTY
+			destroyed_turrets.append(turret)
+		elif not turret.is_seen:
+			turret.is_seen = sim.ships.any(func(ship): return ship.is_player != side.is_player and ship.velocity != 0.0 and ship.is_active() and absf(turret.ship.y - ship.y) <= TURRET_SIGHT)
 
 
 # From a ship to the opposing front line.
@@ -215,7 +348,7 @@ func _count_quiet_steps() -> int:
 		limit = mini(limit, controller.steps_to_next_action(self))
 	# A ship that comes close to the opposing base must scout it at once.
 	for ship in sim.ships:
-		if ship.is_active():
+		if ship.is_active() and ship.velocity != 0.0:
 			var distance := distance_left(ship) - SCOUT_DISTANCE
 			if distance > 0.0:
 				limit = mini(limit, int(distance / absf(ship.velocity) / CombatSim.FIXED_DT) - 2)
@@ -228,14 +361,32 @@ func _launch_wave() -> void:
 	for side in [player, enemy]:
 		side.has_scouted = false
 		side.last_wave.clear()
+		side.last_passives = side.passives.duplicate()
+		var in_flight := {}
 		for ship in side.ships:
 			ship.is_new = false
-			launched.append(sim.add_ship(side.is_player, ship.type, ship.place))
+			in_flight[ship] = sim.add_ship(side.is_player, ship.type, ship.place, ship.type in side.passives)
+			in_flight[ship].has_active = ship.has_active
+			ship.has_active = false
+			launched.append(in_flight[ship])
 			var copy := OwnedShip.new()
 			copy.type = ship.type
 			copy.place = ship.place
 			side.last_wave.append(copy)
+		var pairs := escorts(side)
+		for bulwark in pairs:
+			sim.give_shield(in_flight[pairs[bulwark]], PrototypeShipData.PASSIVES["Bulwark"]["escort_shield"])
+		for turret in side.turrets:
+			if turret.ship == null:
+				turret.ship = sim.add_ship(side.is_player, "Turret", turret.place)
+				launched.append(turret.ship)
 		side.scrap += side.income
+
+
+# What a ship with this share of its HP left does to a base.
+static func base_damage(type: String, hp_share: float) -> float:
+	var stats: Dictionary = PrototypeShipData.SHIP_STATS[type]
+	return BASE_DAMAGE_RATE * (stats["hp"] + stats.get("explosives", 0.0)) * hp_share
 
 
 func _hit_base(ship: CombatSim.Ship) -> void:
@@ -244,7 +395,7 @@ func _hit_base(ship: CombatSim.Ship) -> void:
 	_arrived[ship.id] = true
 	var hit := BaseHit.new()
 	hit.ship = ship
-	hit.damage = BASE_DAMAGE * ship.hp / ship.max_hp
+	hit.damage = base_damage(ship.type, ship.hp / ship.max_hp)
 	base_hits.append(hit)
 	opponent(player if ship.is_player else enemy).base_hp -= hit.damage
 

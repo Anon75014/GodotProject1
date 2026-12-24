@@ -62,6 +62,13 @@ func _create_sheet_sprite(path: String) -> Sprite2D:
 func set_shield_ratio(ratio: float) -> void:
 	shield_ratio = clampf(ratio, 0.0, 1.0)
 	shield_elapsed = 0.0
+	queue_redraw()
+
+
+# For a shield received from another ship, which most ships have no picture for.
+func set_shield(amount: float, full: float) -> void:
+	max_shield = full
+	set_shield_ratio(amount / full if full > 0.0 else 0.0)
 
 
 func set_hp_ratio(ratio: float) -> void:
@@ -76,6 +83,9 @@ func set_selected(selected: bool) -> void:
 
 # Drawn before the child sprites, so the arc stays behind the ship.
 func _draw() -> void:
+	if shield_sprite == null and max_shield > 0.0 and shield_ratio > 0.0:
+		draw_circle(Vector2.ZERO, arc_radius - 6.0, Color(PrototypeShipData.SHIELD_COLOR, 0.12))
+		draw_arc(Vector2.ZERO, arc_radius - 6.0, 0.0, TAU, 40, Color(PrototypeShipData.SHIELD_COLOR, lerpf(0.35, 0.9, shield_ratio)), 3.0, true)
 	if hp_ratio >= 1.0 and not is_selected:
 		return
 	var back = -PI * 0.5 if is_enemy else PI * 0.5
@@ -112,6 +122,9 @@ func _animate_shield(delta: float) -> void:
 	if shield_ratio <= 0.0:
 		shield_sprite.visible = shield_elapsed < SHIELD_BREAK_TIME
 		shield_sprite.frame = _frame_at(anim["shield_unfold"], maxf(0.0, 1.0 - (shield_elapsed / SHIELD_BREAK_TIME)))
+	elif not shield_sprite.visible:
+		shield_sprite.visible = true # Shielded again by an ally.
+		shield_sprite.frame = anim["shield_unfold"][1]
 
 
 func _process(delta: float) -> void:

@@ -97,28 +97,88 @@ Measured on 2026-12-24. 6 matches per pair of plans.
 
 | Plan | Win rate |
 |---|---|
-| Even mix of the three ships, never adapts | 88% |
-| Adapter | 71% |
-| Builder | 69% |
-| Aggressor | 67% |
-| Income first (8 upgrades before any other ship) | 60% |
-| Only Torpedo ships | 17% |
+| Aggressor | 79% |
+| Income first (8 upgrades before any other ship) | 76% |
+| Even mix of the three ships, never adapts | 67% |
+| Adapter | 63% |
+| Builder | 56% |
+| Only Torpedo ships | 26% |
+| Only Railguns | 19% |
 | Only Bulwarks | 14% |
-| Only Railguns | 14% |
 
-- **Typical match:** 4 min 38. 17% reach the time limit.
-- **The side ahead after 5 waves** wins 61% of the time.
+- **Typical match:** 4 min 04. 0% reach the time limit. Between plans that mix ship types: 5 min 41, or 14 waves.
+- **The side ahead after 5 waves** wins 56% of the time.
 <!-- end -->
 
 - **A single ship type does not work,** and both investing early and buying only ships are playable.
-- **The even mix is too good against these opponents,** but a fleet built against it usually wins.
-- **Both fleets are full before the end.** After that, scrap only pays for replacements. Ship upgrades should fix this.
+- **The Aggressor is now the strongest opponent.** The even mix no longer beats almost everyone.
+- **An early lead is not decisive:** the side ahead after 5 waves often still loses.
+
+### What upgrades and Sentries are worth
+
+One wave between two full fleets of the same ships: 4 Railguns, 3 Torpedo ships and 3 Bulwarks. Only one side has the upgrade.
+
+<!-- generated: crossfire upgrades -->
+Measured on 2026-12-24. 80 waves per row.
+
+| Your side has | Win rate | Ships lost | Ships destroyed | Damage to your base | Damage to the enemy base |
+|---|---|---|---|---|---|
+| Nothing | 44% | 7.8 | 7.4 | 21 | 17 |
+| 2 Sentries | 72% | 7.8 | 9.0 | 9 | 17 |
+| 1 Sentry | 59% | 7.8 | 8.3 | 14 | 17 |
+| 2 Shield waves | 84% | 6.3 | 8.3 | 13 | 40 |
+| 2 Big torpedoes | 98% | 5.0 | 9.3 | 5 | 50 |
+| 2 Piercing beams | 89% | 5.9 | 8.8 | 9 | 40 |
+| The three passives | 94% | 5.7 | 9.1 | 6 | 45 |
+| Escort shield | 64% | 7.0 | 7.7 | 17 | 28 |
+| Heavy warheads | 61% | 7.3 | 8.1 | 15 | 24 |
+| Long barrels | 68% | 6.9 | 8.1 | 12 | 27 |
+<!-- end -->
+
+- "Nothing" is not exactly 50%, because the two sides have different formations. Compare the other rows with it.
+- **The three passive upgrades are close to each other.** With a range of 800, Long barrels alone won 99%.
+- **Active upgrades are very strong for their price,** above all Big torpedoes. Two of them cost more than the basic income of a wave, so they cannot be used every time without base upgrades.
+- **Sentries protect the base** but do not help the fleet attack. One loses about half its HP in a full wave.
+
+### Large fleets
 
 **With 8 ships per side,** the balance holds:
 
 <!-- generated: crossfire fleets -->
 Measured on 2026-12-24. The 15 fleets win 40% to 59% of their battles. Railguns beat Torpedo ships 100% of the time, Torpedo ships beat Bulwarks 100% of the time, Bulwarks beat Railguns 100% of the time.
 <!-- end -->
+
+### Base damage
+
+How the damage to a base was chosen. Tested before there were upgrades, with a wave every 25 s and a limit of 15 minutes. 3 matches per pair of plans, so differences of a few points mean nothing. Length and early lead only count matches between mixed fleets; matches against single-type fleets are shorter.
+
+| Damage of a ship that reaches the base | Typical match | Waves | Side ahead after 5 waves wins | Even mix | Income first | Only Bulwarks |
+|---|---|---|---|---|---|---|
+| 10 x share of HP left (the former rule) | 9.5 min | 23 | 64% | 86% | 62% | 14% |
+| 15, half of it guaranteed | 5.3 min | 13 | 66% | 86% | 57% | 14% |
+| 20 x share of HP left | 4.9 min | 12 | 76% | 93% | 43% | 14% |
+| 20, half of it guaranteed | 4.0 min | 10 | 78% | 95% | 29% | 24% |
+| **12% of (full HP + explosives) x share of HP left** (chosen) | 6.1 min | 15 | 70% | 88% | 50% | 14% |
+| 10% of (full HP + explosives) x share of HP left | 7.4 min | 18 | 62% | 86% | 62% | 14% |
+| (HP left + weapon damage) x 0.125 | 4.5 min | 11 | 76% | 90% | 29% | 33% |
+
+- **The two rules with explosives give the match length we want,** and Bulwarks alone do not become a good plan. 12% makes hits hurt more; 10% is the fallback if matches feel decided too early.
+- **A guaranteed half was rejected:** an almost destroyed ship should not hurt the base much.
+- **The strongest rules decide matches too early,** and investing in the base stops working.
+- **Adding HP and weapon damage as they are favors Bulwarks:** they hit almost twice as hard as the others.
+
+### Income per ship
+
+A test of an [idea for Crossfire](CROSSFIRE.md#income-per-ship-idea), not in the game. Full matches without base upgrades, with a basic income of 50 per wave. The simulation was run outside this project, so its script is not here.
+
+| Income per ship at each launch | Result |
+|---|---|
+| The same for every ship (5, 10 or 15) | Fleets are full at wave 7 instead of 9. Little else changes. |
+| Railgun 5, Torpedo ship 10, Bulwark 15 | The most even result, by a small margin: the best fleet wins 62% instead of 69%. |
+
+- The balance between the three ships holds.
+- Matches between mixed fleets still last about 7 minutes.
+- Once fleets are full, more than 2,000 scrap piles up.
 
 ### Reference fights
 
@@ -211,7 +271,7 @@ Targets, proposed and not confirmed:
 
 ### Large battles
 
-With 8 ships per side, the [balance holds](#crossfire-results). Still to check, with up to about 10 ships per side:
+With 8 ships per side, the [balance holds](#large-fleets). Still to check, with up to about 10 ships per side:
 
 - whether battles stay readable, and whether placing 10 ships is fun or a chore
 - whether single battles need new, larger enemy fleets

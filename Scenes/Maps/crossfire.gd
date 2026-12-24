@@ -8,6 +8,8 @@ extends Node2D
 #
 # The fleet layout shows the next wave, seen from above at a smaller scale. Next to it is what the player
 # knows of the enemy fleet, facing it. Ships appear in the spawn area when their wave launches.
+#
+# Ships with an active upgrade glow in the combat area. Dragging from one slows time and aims; releasing fires.
 
 const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd")
 const CombatSim = preload("res://Scenes/Battle/combat_sim.gd")
@@ -60,10 +62,16 @@ const SHIP_TEXTS := {
 }
 # After a slow frame, the battle slows down instead of jumping ahead.
 const MAX_FRAME_TIME := 0.1
+# Aiming slows time down, but only for a few real seconds.
+const AIM_SPEED := 0.2
+const AIM_TIME := 3.0
+const AIM_PICK_DISTANCE := 70.0 # In units.
+const AIM_CANCEL_DISTANCE := 40.0
+const NOTICE_TIME := 1.5
 const ANY_OPPONENT := "Surprise me"
 
 enum Phase { SETUP, COMBAT, RESULT }
-enum Shop { SHIPS, BASE }
+enum Shop { SHIPS, PASSIVES, ACTIVES, BASE }
 
 var phase := Phase.SETUP
 var paused := false
@@ -74,6 +82,8 @@ var opponent_style := ""
 # What the player had bought when the match started, restored by "Play again".
 var starting_ships: Array = [] # {"type", "place"}
 var starting_upgrades := 0
+var starting_passives: Array = []
+var starting_turrets: Array = [] # Places.
 
 # The ship being dragged: {"type", "ship", "offset"}. "ship" is null when it comes from the shop.
 var drag := {}
@@ -81,17 +91,25 @@ var drag_view: ShipView
 var ghost: ShipView # The dragged ship, where it will spawn.
 var ghost_type := ""
 
+# The turret being placed: {"turret", "at"}. "turret" is null when it comes from the shop.
+var turret_drag := {}
+var active_drag := {} # The active upgrade being dragged to a ship: {"type", "at"}.
+var aim := {} # The active upgrade being aimed: {"ship", "at", "elapsed"}.
+
 var battle_view: BattleView
 var ghost_layer: Node2D
 var layout_layers := {} # For "player" and "enemy": turned like the battle view, but small.
 var layout_views := {} # ShipView for each OwnedShip shown in a layout.
+var turret_views := {} # Turrets that will appear with the next wave.
+var notices: Array = [] # Floating texts: {"at", "text", "elapsed"}.
 var base_shots: Array = [] # {"from", "to", "side", "elapsed"}, on screen.
 var overlay: Node2D # Drawn above the ships: fog and shots at bases.
 var fog := 1.0 # 1 hides the enemy base, 0 shows it.
 
 var shop := Shop.SHIPS
 var shop_tabs := {}
-var ship_cards: Array = [] # The nodes of the "Ships" tab.
+var tab_nodes := {} # For each tab, the nodes to show.
+var price_labels := {} # For each tab, the price of each ship type.
 var wave_label: Label
 var base_labels := {}
 var layout_labels := {}
@@ -175,14 +193,23 @@ func _build_ui() -> void:
 	income_label = _add_label(Rect2(SPAWN_WIDTH + 16.0, 784, 180, 30), 18)
 	hint_label = _add_label(Rect2(CARD_LEFT + 60.0, 742, 820, 76), 18)
 	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	for tab in [[Shop.SHIPS, "Ships"], [Shop.BASE, "Base"]]:
-		var button = _add_button(Rect2(SPAWN_WIDTH + 16.0, CARD_TOP + (tab[0] * 80.0), 156, 68), 22, _open_shop.bind(tab[0]))
+	for tab in [[Shop.SHIPS, "Ships"], [Shop.PASSIVES, "Passive"], [Shop.ACTIVES, "Active"], [Shop.BASE, "Base"]]:
+		var button = _add_button(Rect2(SPAWN_WIDTH + 16.0, CARD_TOP + (tab[0] * 58.0), 156, 52), 20, _open_shop.bind(tab[0]))
 		button.text = tab[1]
 		button.toggle_mode = true
 		shop_tabs[tab[0]] = button
+		tab_nodes[tab[0]] = []
+		price_labels[tab[0]] = {}
 	for i in range(PrototypeShipData.SHIP_TYPE_ORDER.size()):
-		_build_ship_card(PrototypeShipData.SHIP_TYPE_ORDER[i], _card_rect(i))
+		var type = PrototypeShipData.SHIP_TYPE_ORDER[i]
+		var passive = PrototypeShipData.PASSIVES[type]
+		var active = PrototypeShipData.ACTIVES[type]
+		_build_card(Shop.SHIPS, i, type, type, SHIP_TEXTS[type], CrossfireMatch.SHIP_COST)
+		_build_card(Shop.PASSIVES, i, type, passive["name"], passive["text"], CrossfireMatch.PASSIVE_COST)
+		_build_card(Shop.ACTIVES, i, type, active["name"], active["text"], CrossfireMatch.ACTIVE_COST)
+	_build_card(Shop.BASE, 1, "Turret", "Sentry", "Defends until destroyed\nThen pays the enemy %d scrap" % CrossfireMatch.TURRET_BOUNTY, CrossfireMatch.TURRET_COST)
 	income_button = _add_button(_card_rect(0), 20, _on_income_pressed)
+	tab_nodes[Shop.BASE].append(income_button)
 	income_button.text = "Upgrade base\n\n+%d scrap per wave\n%d scrap" % [CrossfireMatch.INCOME_UPGRADE, CrossfireMatch.INCOME_UPGRADE_COST]
 
 	# Menu
@@ -202,19 +229,21 @@ func _build_ui() -> void:
 	_build_result_panel()
 
 
-func _build_ship_card(type: String, card: Rect2) -> void:
+func _build_card(tab: Shop, index: int, type: String, name_text: String, details: String, cost: int) -> void:
+	var card = _card_rect(index)
 	var icon = _create_ship_view(type, "player")
 	icon.position = card.position + Vector2(card.size.x * 0.5, 58.0)
 	icon.scale = Vector2.ONE * 1.1
 	add_child(icon)
 	var title = _add_label(Rect2(card.position.x, card.position.y + 104.0, card.size.x, 30), 22, HORIZONTAL_ALIGNMENT_CENTER)
-	title.text = type
+	title.text = name_text
 	var text = _add_label(Rect2(card.position.x, card.position.y + 134.0, card.size.x, 50), 16, HORIZONTAL_ALIGNMENT_CENTER)
-	text.text = SHIP_TEXTS[type]
+	text.text = details
 	var price = _add_label(Rect2(card.position.x, card.position.y + 188.0, card.size.x, 30), 20, HORIZONTAL_ALIGNMENT_CENTER)
-	price.text = "%d scrap" % CrossfireMatch.SHIP_COST
+	price.text = "%d scrap" % cost
 	price.add_theme_color_override("font_color", GOLD)
-	ship_cards.append_array([icon, title, text, price])
+	tab_nodes[tab].append_array([icon, title, text, price])
+	price_labels[tab][type] = price
 
 
 func _add_label(rect: Rect2, font_size: int, alignment := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
@@ -310,6 +339,7 @@ func _new_match() -> void:
 	accumulator = 0.0
 	fog = 1.0
 	base_shots.clear()
+	notices.clear()
 	_cancel_drag()
 	battle_view.clear()
 	result_panel.visible = false
@@ -317,7 +347,13 @@ func _new_match() -> void:
 	for i in range(starting_upgrades):
 		game.buy_income(game.player)
 	for ship in starting_ships:
-		game.buy(game.player, ship["type"], ship["place"])
+		var bought = game.buy(game.player, ship["type"], ship["place"])
+		if bought != null and ship["has_active"]:
+			game.load_active(game.player, bought)
+	for type in starting_passives:
+		game.buy_passive(game.player, type)
+	for place in starting_turrets:
+		game.buy_turret(game.player, place)
 	_open_shop(Shop.SHIPS)
 
 
@@ -334,7 +370,9 @@ func _on_start_pressed() -> void:
 	if phase == Phase.COMBAT:
 		paused = not paused
 	elif phase == Phase.SETUP and not game.player.ships.is_empty():
-		starting_ships = game.player.ships.map(func(ship): return {"type": ship.type, "place": ship.place})
+		starting_ships = game.player.ships.map(func(ship): return {"type": ship.type, "place": ship.place, "has_active": ship.has_active})
+		starting_passives = game.player.passives.duplicate()
+		starting_turrets = game.player.turrets.map(func(turret): return turret.place)
 		starting_upgrades = (game.player.income - CrossfireMatch.START_INCOME) / CrossfireMatch.INCOME_UPGRADE
 		opponent_style = CrossfireAI.STYLES.keys().pick_random() if opponent_choice == ANY_OPPONENT else opponent_choice
 		game.controllers = [CrossfireAI.new(false, CrossfireAI.STYLES[opponent_style], randi())]
@@ -359,12 +397,20 @@ func _go_to_menu() -> void:
 
 func _process(delta: float) -> void:
 	if not paused:
+		if not aim.is_empty():
+			aim["elapsed"] += delta
+			if aim["elapsed"] < AIM_TIME:
+				delta *= AIM_SPEED
 		if phase == Phase.COMBAT:
 			accumulator += minf(delta, MAX_FRAME_TIME)
 			while accumulator >= CombatSim.FIXED_DT and phase == Phase.COMBAT:
 				accumulator -= CombatSim.FIXED_DT
 				_step_match()
 		battle_view.advance(delta)
+		_hide_unseen_turrets()
+		for notice in notices:
+			notice["elapsed"] += delta
+		notices = notices.filter(func(notice): return notice["elapsed"] < NOTICE_TIME)
 		for shot in base_shots:
 			shot["elapsed"] += delta
 		base_shots = base_shots.filter(func(shot): return shot["elapsed"] < BASE_SHOT_TIME)
@@ -380,8 +426,19 @@ func _step_match() -> void:
 	battle_view.show_step(game.sim)
 	for hit in game.base_hits:
 		_show_base_hit(hit)
+	for turret in game.destroyed_turrets:
+		var is_mine = turret.ship.is_player
+		notices.append({"at": battle_view.unit_to_screen(Vector2(turret.ship.x, turret.ship.y)), "text": "%s +%d scrap" % ["Enemy" if is_mine else "You:", CrossfireMatch.TURRET_BOUNTY], "elapsed": 0.0})
+	if not aim.is_empty() and not aim["ship"].is_active():
+		aim = {}
 	if game.result != CrossfireMatch.Result.NONE:
 		_finish_match()
+
+
+func _hide_unseen_turrets() -> void:
+	for turret in game.enemy.turrets:
+		if turret.ship != null and not turret.is_seen and battle_view.displays.has(turret.ship.id):
+			battle_view.displays[turret.ship.id]["node"].visible = false
 
 
 # The ship leaves with a last shot at the base, from wherever it crosses the line.
@@ -428,15 +485,20 @@ func _refresh() -> void:
 	hint_label.text = _hint()
 	for tab in shop_tabs:
 		shop_tabs[tab].set_pressed_no_signal(tab == shop)
-	for node in ship_cards:
-		node.visible = shop == Shop.SHIPS
-		node.modulate = Color.WHITE if game.can_buy_ship(game.player) else Color(1, 1, 1, 0.35)
-	income_button.visible = shop == Shop.BASE
+	for tab in tab_nodes:
+		for node in tab_nodes[tab]:
+			node.visible = tab == shop
+			node.modulate = Color.WHITE if tab == Shop.PASSIVES or _can_afford(tab) or node == income_button else Color(1, 1, 1, 0.35)
+	for type in price_labels[Shop.PASSIVES]:
+		var is_owned = type in game.player.passives
+		price_labels[Shop.PASSIVES][type].text = "Owned" if is_owned else "%d scrap" % CrossfireMatch.PASSIVE_COST
+		price_labels[Shop.PASSIVES][type].modulate.a = 1.0 if is_owned or game.can_buy_passive(game.player, type) else 0.35
 	income_button.disabled = phase == Phase.RESULT or not game.can_buy_income(game.player)
 	start_button.text = "Start" if phase == Phase.SETUP else ("Resume" if paused else "Pause")
 	start_button.disabled = phase == Phase.RESULT or (phase == Phase.SETUP and game.player.ships.is_empty())
 	_refresh_layouts()
 	_refresh_ghost()
+	_refresh_turrets()
 	queue_redraw()
 	overlay.queue_redraw()
 
@@ -444,9 +506,28 @@ func _refresh() -> void:
 func _hint() -> String:
 	if not drag.is_empty() and drag["ship"] != null:
 		return "Drop the ship here to sell it for %d scrap." % game.sell_price(drag["ship"])
-	if shop == Shop.BASE:
-		return "A better base earns more scrap with every wave."
+	if not turret_drag.is_empty() and turret_drag["turret"] != null:
+		return "Drop the Sentry here to cancel it."
+	match shop:
+		Shop.PASSIVES:
+			var known = game.enemy.last_passives.map(func(type): return PrototypeShipData.PASSIVES[type]["name"])
+			return "Improves every ship of a type, from the next wave to the end of the match.\nThe enemy has: %s" % (", ".join(known) if known else "none that you have seen")
+		Shop.ACTIVES:
+			return "Click a ship of your fleet to load its upgrade for the next wave: %d of %d. In combat, drag from a glowing ship to aim, and release to fire." % [game.count_actives(game.player), CrossfireMatch.MAX_ACTIVES]
+		Shop.BASE:
+			return "A better base earns more scrap with every wave.\nDrag a Sentry to the combat area, in front of your base: %d of %d." % [game.player.turrets.size(), CrossfireMatch.MAX_TURRETS]
 	return "Drag a ship onto your fleet layout to buy it. Drag one of your ships back here to sell it."
+
+
+func _can_afford(tab: Shop) -> bool:
+	match tab:
+		Shop.SHIPS:
+			return game.can_buy_ship(game.player)
+		Shop.ACTIVES:
+			return game.player.ships.any(func(ship): return game.can_load_active(game.player, ship))
+		Shop.BASE:
+			return game.can_buy_turret(game.player)
+	return true
 
 
 func _describe(ships: Array) -> String:
@@ -503,6 +584,29 @@ func _refresh_ghost() -> void:
 	ghost.position = battle_view.to_px(_place_to_unit(shown["place"]))
 
 
+# The player's turrets that have not appeared yet, and the one being placed.
+func _refresh_turrets() -> void:
+	var shown = {}
+	for turret in game.player.turrets:
+		if turret.ship == null:
+			shown[turret] = turret.place
+	if not turret_drag.is_empty():
+		var key = turret_drag["turret"] if turret_drag["turret"] != null else "new"
+		shown.erase(key)
+		if _turret_place() != null:
+			shown[key] = _turret_place()
+	for key in turret_views.keys():
+		if not shown.has(key):
+			turret_views[key].queue_free()
+			turret_views.erase(key)
+	for key in shown:
+		if not turret_views.has(key):
+			turret_views[key] = _create_ship_view("Turret", "player")
+			turret_views[key].modulate = Color(1, 1, 1, 0.55)
+			ghost_layer.add_child(turret_views[key])
+		turret_views[key].position = battle_view.to_px(_place_to_unit(shown[key]))
+
+
 # {"type", "place", "is_valid"} for the dragged ship, or empty.
 func _shown_ship() -> Dictionary:
 	if not drag.is_empty():
@@ -516,11 +620,15 @@ func _shown_ship() -> Dictionary:
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
-			_go_to_menu()
+			if aim.is_empty():
+				_go_to_menu()
+			aim = {}
 		elif event.keycode == KEY_SPACE and phase == Phase.COMBAT:
 			_on_start_pressed()
 	elif phase == Phase.RESULT:
 		return
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		aim = {}
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_begin_drag(event.position)
@@ -531,22 +639,105 @@ func _input(event: InputEvent) -> void:
 
 
 func _begin_drag(point: Vector2) -> void:
-	if not drag.is_empty() or point.y < BOTTOM_TOP:
+	if _is_dragging():
+		return
+	if point.y < BOTTOM_TOP:
+		_begin_field_drag(point)
 		return
 	var ship = _ship_at(point)
 	if ship != null:
 		drag = {"type": ship.type, "ship": ship, "offset": _layout_to_screen(true, ship.place) - point}
-	elif shop == Shop.SHIPS and game.can_buy_ship(game.player):
+	elif shop == Shop.BASE:
+		if _card_rect(1).has_point(point) and game.can_buy_turret(game.player):
+			turret_drag = {"turret": null, "at": point}
+	else:
 		for i in range(PrototypeShipData.SHIP_TYPE_ORDER.size()):
 			if _card_rect(i).has_point(point):
-				drag = {"type": PrototypeShipData.SHIP_TYPE_ORDER[i], "ship": null, "offset": Vector2.ZERO}
+				_press_card(PrototypeShipData.SHIP_TYPE_ORDER[i], point)
 	if not drag.is_empty():
 		drag_view = _create_ship_view(drag["type"], "player")
 		layout_layers["player"].add_child(drag_view)
 		_move_drag(point)
 
 
+func _is_dragging() -> bool:
+	return not (drag.is_empty() and turret_drag.is_empty() and active_drag.is_empty() and aim.is_empty())
+
+
+func _press_card(type: String, point: Vector2) -> void:
+	match shop:
+		Shop.SHIPS:
+			if game.can_buy_ship(game.player):
+				drag = {"type": type, "ship": null, "offset": Vector2.ZERO}
+		Shop.PASSIVES:
+			game.buy_passive(game.player, type)
+		Shop.ACTIVES:
+			active_drag = {"type": type, "at": point}
+
+
+# In the combat area: a turret that has not appeared yet, or a ship with an active upgrade.
+func _begin_field_drag(point: Vector2) -> void:
+	var at = battle_view.screen_to_unit(point)
+	for turret in game.player.turrets:
+		if turret.ship == null and _place_to_unit(turret.place).distance_to(at) <= PICK_DISTANCE:
+			turret_drag = {"turret": turret, "at": point}
+			return
+	if phase != Phase.COMBAT:
+		return
+	var closest = AIM_PICK_DISTANCE
+	for ship in game.sim.ships:
+		var distance = Vector2(ship.x, ship.y).distance_to(at)
+		if ship.is_player and ship.has_active and ship.is_active() and distance <= closest:
+			closest = distance
+			aim = {"ship": ship, "at": point, "elapsed": 0.0}
+
+
+# From the aiming ship to the mouse, in units.
+func _aim_offset() -> Vector2:
+	return battle_view.screen_to_unit(aim["at"]) - Vector2(aim["ship"].x, aim["ship"].y)
+
+
+# Where the dragged turret would stand, or null away from its zone.
+func _turret_place():
+	if turret_drag["at"].y >= BOTTOM_TOP:
+		return null
+	var at = battle_view.screen_to_unit(turret_drag["at"])
+	var ahead = CrossfireMatch.FRONT_DISTANCE - at.y
+	var zone = CrossfireMatch.TURRET_DEPTHS
+	if ahead < zone.x - PICK_DISTANCE or ahead > zone.y + PICK_DISTANCE:
+		return null
+	return Vector2(
+		clampf(snappedf(at.x, Placement.SNAP), Placement.EDGE_MARGIN, CombatSim.FIELD_WIDTH - Placement.EDGE_MARGIN),
+		-clampf(snappedf(ahead, Placement.SNAP), zone.x, zone.y)
+	)
+
+
+func _finish_other_drags(point: Vector2) -> void:
+	if not turret_drag.is_empty():
+		var turret = turret_drag["turret"]
+		var place = _turret_place()
+		if place != null and turret == null:
+			game.buy_turret(game.player, place)
+		elif place != null:
+			game.move_turret(game.player, turret, place)
+		elif turret != null and _shop_rect().has_point(point):
+			game.cancel_turret(game.player, turret)
+		turret_drag = {}
+	elif not active_drag.is_empty():
+		var ship = _ship_at(point)
+		if ship != null and ship.type == active_drag["type"]:
+			game.load_active(game.player, ship)
+		active_drag = {}
+	elif not aim.is_empty():
+		if _aim_offset().length() >= AIM_CANCEL_DISTANCE:
+			game.sim.use_active(aim["ship"], _aim_offset())
+		aim = {}
+
+
 func _move_drag(point: Vector2) -> void:
+	for other in [turret_drag, active_drag, aim]:
+		if not other.is_empty():
+			other["at"] = point
 	if drag.is_empty():
 		return
 	drag["at"] = point + drag["offset"]
@@ -556,14 +747,21 @@ func _move_drag(point: Vector2) -> void:
 
 
 func _finish_drag(point: Vector2) -> void:
-	if drag.is_empty():
-		return
 	_move_drag(point)
+	if drag.is_empty():
+		_finish_other_drags(point)
+		_refresh()
+		return
 	var place = _dragged_place()
 	var ship = drag["ship"]
 	if _is_valid(place):
 		if ship == null:
 			game.buy(game.player, drag["type"], place)
+		elif shop == Shop.ACTIVES and place == ship.place: # A click.
+			if ship.has_active:
+				game.unload_active(game.player, ship)
+			else:
+				game.load_active(game.player, ship)
 		else:
 			game.move(game.player, ship, place)
 	elif ship != null and _is_over_shop():
@@ -574,6 +772,9 @@ func _finish_drag(point: Vector2) -> void:
 
 func _cancel_drag() -> void:
 	drag = {}
+	turret_drag = {}
+	active_drag = {}
+	aim = {}
 	if drag_view:
 		drag_view.queue_free()
 		drag_view = null
@@ -613,6 +814,7 @@ func _draw() -> void:
 	_draw_base("player", game.player)
 	_draw_base("enemy", game.enemy)
 	_draw_attack_range()
+	_draw_turret_zone()
 
 	# Bottom panels
 	draw_rect(Rect2(0, BOTTOM_TOP, SPAWN_WIDTH, SCREEN_SIZE.y - BOTTOM_TOP), FLEET_COLOR, true)
@@ -626,10 +828,11 @@ func _draw() -> void:
 	if game.wave == 0:
 		var hidden = _layout_rect(false)
 		draw_string(ThemeDB.fallback_font, Vector2(hidden.position.x, hidden.get_center().y + 24.0), "?", HORIZONTAL_ALIGNMENT_CENTER, hidden.size.x, 70, Color(1, 1, 1, 0.3))
-	if shop == Shop.SHIPS:
-		for i in range(PrototypeShipData.SHIP_TYPE_ORDER.size()):
-			draw_rect(_card_rect(i), Color(0.08, 0.22, 0.16, 0.7), true)
-			draw_rect(_card_rect(i), Color(0.7, 1.0, 0.82, 0.55), false, 2.0)
+	for i in ([1] if shop == Shop.BASE else [0, 1, 2]):
+		var is_owned = shop == Shop.PASSIVES and PrototypeShipData.SHIP_TYPE_ORDER[i] in game.player.passives
+		draw_rect(_card_rect(i), Color(0.08, 0.22, 0.16, 0.7), true)
+		draw_rect(_card_rect(i), Color(GOLD, 0.9) if is_owned else Color(0.7, 1.0, 0.82, 0.55), false, 3.0 if is_owned else 2.0)
+	_draw_layout_upgrades()
 	if not drag.is_empty() and drag["ship"] != null:
 		draw_rect(_shop_rect().grow(-3.0), Color(GOLD, 0.2 if _is_over_shop() else 0.05), true)
 		draw_rect(_shop_rect().grow(-3.0), Color(GOLD, 0.9), false, 3.0)
@@ -654,7 +857,7 @@ func _draw_attack_range() -> void:
 	var color = Color(0.45, 0.85, 1.0) if shown["is_valid"] else Color(1.0, 0.3, 0.3)
 	var at = _place_to_unit(shown["place"])
 	var field = PackedVector2Array([Vector2.ZERO, Vector2(SCREEN_SIZE.x, 0), Vector2(SCREEN_SIZE.x, BOTTOM_TOP), Vector2(0, BOTTOM_TOP)])
-	for weapon in PrototypeShipData.SHIP_STATS[shown["type"]]["weapons"]:
+	for weapon in _weapons_of(shown["type"]):
 		var opacity = 0.4 if weapon.get("minor", false) else 1.0
 		for outline in WeaponShape.outlines(weapon["shape"]):
 			var points = PackedVector2Array()
@@ -674,14 +877,101 @@ func _draw_swept_enemies() -> void:
 	var color = Color(0.45, 0.85, 1.0) if shown["is_valid"] else Color(1.0, 0.3, 0.3)
 	var radius = Placement.MIN_SPACING * 0.5 * LAYOUT_SCALE
 	draw_arc(_layout_to_screen(true, shown["place"]), radius, 0.0, TAU, 32, Color(color, 0.9), 2.0)
-	var weapons = PrototypeShipData.SHIP_STATS[shown["type"]]["weapons"]
+	var weapons = _weapons_of(shown["type"])
 	for ship in game.known_ships(game.player):
 		if weapons.any(func(w): return WeaponShape.covers(w["shape"], absf(ship.place.x - shown["place"].x))):
 			draw_arc(_layout_to_screen(false, ship.place), radius, 0.0, TAU, 32, Color(GOLD, 0.9), 2.0)
 
 
+func _weapons_of(type: String) -> Array:
+	return PrototypeShipData.weapons_of(type, type in game.player.passives)
+
+
+# While a turret is placed: where it can go, and how far it shoots.
+func _draw_turret_zone() -> void:
+	if turret_drag.is_empty():
+		return
+	var zone = CrossfireMatch.TURRET_DEPTHS
+	var from = battle_view.unit_to_screen(Vector2(0.0, CrossfireMatch.FRONT_DISTANCE - zone.x))
+	var to = battle_view.unit_to_screen(Vector2(CombatSim.FIELD_WIDTH, CrossfireMatch.FRONT_DISTANCE - zone.y))
+	draw_rect(Rect2(from, to - from).abs(), Color(0.45, 0.85, 1.0, 0.1), true)
+	draw_rect(Rect2(from, to - from).abs(), Color(0.45, 0.85, 1.0, 0.6), false, 2.0)
+	var place = _turret_place()
+	if place != null:
+		var color = Color(0.45, 0.85, 1.0) if game.can_place_turret(game.player, place, turret_drag["turret"]) else Color(1.0, 0.3, 0.3)
+		var reach = PrototypeShipData.SHIP_STATS["Turret"]["weapons"][0]["shape"]["range"] * FIELD_SCALE
+		var at = battle_view.unit_to_screen(_place_to_unit(place))
+		draw_circle(at, reach, Color(color, 0.12))
+		draw_arc(at, reach, 0.0, TAU, 64, Color(color, 0.6), 2.0, true)
+
+
+# In the layouts: who is escorted, and which ships have an active upgrade ready.
+func _draw_layout_upgrades() -> void:
+	var pairs = game.escorts(game.player)
+	for bulwark in pairs:
+		draw_line(_layout_to_screen(true, bulwark.place), _layout_to_screen(true, pairs[bulwark].place), Color(PrototypeShipData.SHIELD_COLOR, 0.8), 3.0)
+	for ship in game.player.ships:
+		if ship.has_active:
+			_draw_ready(self, _layout_to_screen(true, ship.place), 20.0, GOLD)
+		elif shop == Shop.ACTIVES and game.can_load_active(game.player, ship) and (active_drag.is_empty() or active_drag["type"] == ship.type):
+			draw_arc(_layout_to_screen(true, ship.place), 20.0, 0.0, TAU, 32, Color(GOLD, 0.35), 1.5)
+	if game.player.has_scouted:
+		for ship in game.enemy.ships:
+			if ship.has_active:
+				_draw_ready(self, _layout_to_screen(false, ship.place), 20.0, BASE_COLORS["enemy"])
+
+
+# The glow of a ship with an active upgrade.
+func _draw_ready(canvas: Node2D, at: Vector2, radius: float, color: Color) -> void:
+	var pulse = 0.5 + (0.5 * sin(Time.get_ticks_msec() / 150.0))
+	canvas.draw_circle(at, radius, Color(color, 0.1 + (0.1 * pulse)))
+	canvas.draw_arc(at, radius, 0.0, TAU, 40, Color(color, 0.6 + (0.4 * pulse)), 3.0, true)
+
+
+# What the active upgrade would hit. For a Big torpedo, circles show where enemies will be when it explodes.
+func _draw_aim() -> void:
+	var ship = aim["ship"]
+	var stats = PrototypeShipData.ACTIVES[ship.type]
+	var offset = _aim_offset()
+	var is_ready = offset.length() >= AIM_CANCEL_DISTANCE
+	offset = CombatSim.clamp_aim(ship, offset)
+	var from = Vector2(ship.x, ship.y)
+	var color = PrototypeShipData.SHIELD_COLOR if stats["shape"] == "shield" else GOLD
+	var points = PackedVector2Array()
+	match stats["shape"]:
+		"line":
+			var side = offset.normalized().orthogonal() * stats["half_width"]
+			points = PackedVector2Array([from + side, from + offset + side, from + offset - side, from - side])
+		"circle":
+			for i in range(48):
+				points.append(from + offset + (Vector2.from_angle(TAU * i / 48.0) * stats["radius"]))
+			overlay.draw_line(battle_view.unit_to_screen(from), battle_view.unit_to_screen(from + offset), Color(color, 0.6), 2.0)
+		"shield":
+			points.append(from)
+			for i in range(25):
+				points.append(from + offset.rotated(deg_to_rad(lerpf(-stats["angle"], stats["angle"], i / 24.0))))
+	for i in range(points.size()):
+		points[i] = battle_view.unit_to_screen(points[i])
+	overlay.draw_colored_polygon(points, Color(color, 0.25 if is_ready else 0.06))
+	points.append(points[0])
+	overlay.draw_polyline(points, Color(color, 0.95 if is_ready else 0.3), 2.5, true)
+	var unseen = game.enemy.turrets.filter(func(turret): return not turret.is_seen).map(func(turret): return turret.ship)
+	for target in game.sim.active_targets(ship, offset):
+		if target in unseen:
+			continue
+		var at = Vector2(target.x, target.y)
+		if stats["shape"] == "circle":
+			at.y += target.velocity * stats["delay"]
+		overlay.draw_arc(battle_view.unit_to_screen(at), 34.0, 0.0, TAU, 40, Color(1, 1, 1, 0.95), 3.0, true)
+	var left = clampf(1.0 - (aim["elapsed"] / AIM_TIME), 0.0, 1.0)
+	overlay.draw_arc(battle_view.unit_to_screen(from), 48.0, -PI * 0.5, (-PI * 0.5) + (TAU * left), 48, Color.WHITE, 4.0, true)
+
+
 # Above the ships: shots at the bases, then the fog that hides the enemy base and its spawning ships.
 func _draw_overlay() -> void:
+	for ship in game.sim.ships:
+		if ship.has_active and ship.is_active():
+			_draw_ready(overlay, battle_view.unit_to_screen(Vector2(ship.x, ship.y)), 44.0, GOLD if ship.is_player else BASE_COLORS["enemy"])
 	for shot in base_shots:
 		var fade = 1.0 - (shot["elapsed"] / BASE_SHOT_TIME)
 		var color: Color = PrototypeShipData.SHOT_COLORS[shot["side"]]
@@ -696,3 +986,16 @@ func _draw_overlay() -> void:
 			PackedColorArray([clear, thick, thick, clear])
 		)
 		overlay.draw_rect(Rect2(left + FOG_FADE, 0, FOG_WIDTH - FOG_FADE, BOTTOM_TOP), thick, true)
+	# A turret that has been seen stays marked in the fog.
+	for turret in game.enemy.turrets:
+		if turret.is_seen and fog > 0.0:
+			var at = battle_view.unit_to_screen(Vector2(turret.ship.x, turret.ship.y))
+			overlay.draw_arc(at, 30.0, 0.0, TAU, 32, Color(BASE_COLORS["enemy"], fog), 3.0, true)
+			overlay.draw_string(ThemeDB.fallback_font, at + Vector2(-60.0, 7.0), str(ceili(turret.ship.hp)), HORIZONTAL_ALIGNMENT_CENTER, 120.0, 18, Color(1, 1, 1, fog))
+	if not aim.is_empty():
+		_draw_aim()
+	if not active_drag.is_empty():
+		_draw_ready(overlay, active_drag["at"], 18.0, GOLD)
+	for notice in notices:
+		var fade = 1.0 - (notice["elapsed"] / NOTICE_TIME)
+		overlay.draw_string(ThemeDB.fallback_font, notice["at"] + Vector2(-120.0, -40.0 - (30.0 * (1.0 - fade))), notice["text"], HORIZONTAL_ALIGNMENT_CENTER, 240.0, 26, Color(GOLD, fade))

@@ -76,10 +76,11 @@ Run them from the project folder, with `godot --headless --path . --script` foll
 | Script | What it does | Time |
 |---|---|---|
 | `res://Tests/reference_fights.gd` | Tests the combat rules | |
-| `res://Tests/crossfire_tests.gd` | Tests the Crossfire rules | 10 s |
+| `res://Tests/crossfire_tests.gd` | Tests the Crossfire rules | 15 s |
 | `res://Simulations/run_simulation.gd` | Every fleet of 4 against every other one | 30 s |
 | `res://Simulations/run_simulation.gd -- --fleets` | Likely formations against the eight enemy fleets | |
-| `res://Simulations/run_crossfire.gd` | Scripted plans play Crossfire against each other | 1 min |
+| `res://Simulations/run_crossfire.gd` | Scripted plans play Crossfire against each other | 2 min |
+| `res://Simulations/run_crossfire.gd -- --upgrades` | What each upgrade and Sentry is worth in one wave | 40 s |
 | `res://Simulations/run_crossfire.gd -- --fleets` | Balance with 8 ships per side | 35 s |
 | `res://Simulations/update_docs.gd` | Writes ship stats, prices and results into the docs | 1 s |
 | `res://Simulations/update_docs.gd -- --check` | Only says which of these tables are out of date | 1 s |

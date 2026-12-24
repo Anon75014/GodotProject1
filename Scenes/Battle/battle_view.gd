@@ -4,6 +4,7 @@ extends Node2D
 # The combat rules have the player flying up. On screen, place_landscape() turns this node so that the
 # player flies right. Texts stay upright.
 
+const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd")
 const CombatSim = preload("res://Scenes/Battle/combat_sim.gd")
 const ShipView = preload("res://Scenes/Battle/ship_view.gd")
 const BattleEffects = preload("res://Scenes/Battle/battle_effects.gd")
@@ -60,6 +61,8 @@ func add_ship(ship: CombatSim.Ship) -> void:
 	var view = ShipView.new()
 	view.setup(ship.type, side)
 	ship_layer.add_child(view)
+	if ship.shield > 0.0:
+		view.set_shield(ship.shield, ship.max_shield)
 
 	# shown_pos, shown_hp and shown_shield lag behind the simulation until shots visibly land.
 	displays[ship.id] = {
@@ -77,8 +80,13 @@ func add_ship(ship: CombatSim.Ship) -> void:
 
 # Shows the shots and explosions of the last simulation step.
 func show_step(sim: CombatSim) -> void:
+	for shot in sim.active_shots:
+		_show_active(shot)
 	for hit in sim.hits:
 		var source = displays[hit.source.id]
+		if hit.weapon.look == "pierce":
+			_on_shot_landed(displays[hit.target.id], hit)
+			continue
 		if hit.weapon.look != "bullet":
 			source["node"].play_fire(BattleEffects.CHARGE_TIME)
 		effects.fire(source, displays[hit.target.id], hit)
@@ -90,6 +98,22 @@ func show_step(sim: CombatSim) -> void:
 		for hit in explosion.hits:
 			_on_shot_landed(displays[hit.target.id], hit)
 	effects.torpedoes = sim.torpedoes
+
+
+# An active upgrade, at the moment it is used. A Big torpedo is shown like any other torpedo.
+func _show_active(shot: CombatSim.ActiveShot) -> void:
+	var side = "player" if shot.source.is_player else "enemy"
+	var from = Vector2(shot.source.x, shot.source.y)
+	var stats = PrototypeShipData.ACTIVES[shot.source.type]
+	match stats["shape"]:
+		"line":
+			effects.pierce(from, from + shot.aim, stats["half_width"], side)
+		"shield":
+			effects.shield_wave(from, shot.aim, stats["angle"])
+			for ally in shot.shielded:
+				var target = displays[ally.id]
+				target["shown_shield"] = maxf(target["shown_shield"], 0.0) + stats["shield"]
+				target["node"].set_shield(target["shown_shield"], ally.max_shield)
 
 
 func advance(delta: float) -> void:

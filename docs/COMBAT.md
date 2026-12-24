@@ -183,7 +183,7 @@ Instant weapons may land slightly late on screen; HP and explosions update when 
 
 ## Next
 
-Nothing before the ship upgrades of [Crossfire](CROSSFIRE.md#next).
+Nothing before the playtest of [Crossfire](CROSSFIRE.md#next).
 
 ## Later and ideas
 
@@ -229,6 +229,8 @@ The names and effects below are [Proposed].
 - Ramming ships and stealing enemy ships were rejected. [Decided] The kamikaze order replaces ramming (see Kamikaze).
 
 ### Active weapons
+
+A first version is in Crossfire: see [active upgrades](CROSSFIRE.md#active-upgrades).
 
 The player picks a weapon, then a ship, then aims (for example a laser in a straight line) and clicks to fire. [Decided in principle]
 

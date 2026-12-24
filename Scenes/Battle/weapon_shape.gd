@@ -13,6 +13,7 @@ extends RefCounted
 #   circle      a circle touching the ship's nose:   radius
 #   broadside   an arc on each side of the ship:     angle (either side of sideways), range
 #               (an enemy exactly straight ahead is in neither)
+#   around      a full circle around the ship:       range
 
 const NOTHING := Vector2(1.0, -1.0)
 const OUTLINE_STEPS := 24
@@ -31,6 +32,9 @@ static func span(shape: Dictionary, side: float) -> Vector2:
 		"side_rear":
 			var chord := _chord(shape["range"], side)
 			return Vector2(-chord, minf(chord, side / tan(deg_to_rad(shape["angle"]))))
+		"around":
+			var all_around := _chord(shape["range"], side)
+			return Vector2(-all_around, all_around)
 		"circle":
 			var half := _chord(shape["radius"], side)
 			return Vector2(shape["radius"] - half, shape["radius"] + half)
@@ -62,7 +66,7 @@ static func max_side(shape: Dictionary) -> float:
 # How far behind the ship the shape goes at most.
 static func max_behind(shape: Dictionary) -> float:
 	match shape["type"]:
-		"side_rear":
+		"side_rear", "around":
 			return shape["range"]
 		"broadside":
 			return shape["range"] * sin(deg_to_rad(shape["angle"]))

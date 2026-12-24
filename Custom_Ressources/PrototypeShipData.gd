@@ -13,10 +13,13 @@ const SHIP_SPEED := 80.0
 # A gun with "rear": true fires at enemies behind the ship. "look" only matters for display.
 # "priority" is the ship type its weapons target first, when one is in range.
 # "shield" absorbs damage before HP. The hit that breaks it is fully absorbed, and it does not recharge.
+# "explosives" adds to the damage a ship does to a base in Crossfire.
+# "speed" replaces SHIP_SPEED.
 # "shield_multiplier" on a weapon: how much of its damage counts against shields (1 if not given).
 const SHIP_STATS := {
 	"Railgun": {
 		"hp": 80.0,
+		"explosives": 45.0, # The charge of its gun.
 		"priority": "Torpedo",
 		"weapons": [
 			{"type": "gun", "look": "beam", "damage": 45.0, "shield_multiplier": 2.0, "reload": 1.4, "shape": {"type": "cone", "angle": 30.0, "range": 650.0}},
@@ -31,6 +34,7 @@ const SHIP_STATS := {
 	},
 	"Torpedo": {
 		"hp": 45.0,
+		"explosives": 115.0, # One torpedo: direct hit and blast.
 		"shield": 25.0,
 		"priority": "Bulwark",
 		"weapons": [
@@ -57,6 +61,65 @@ const SHIP_STATS := {
 		"scale": Vector2(0.75, 0.75),
 		"hp_arc_radius": 42.0,
 		"tint": Color(0.85, 1.0, 0.85, 1.0)
+	},
+	# Crossfire only. It never moves, and stays until destroyed.
+	"Turret": {
+		"hp": 350.0,
+		"speed": 0.0,
+		"weapons": [
+			{"type": "gun", "look": "bullet", "damage": 15.0, "reload": 1.0, "shape": {"type": "around", "range": 250.0}}
+		],
+		"player_texture": "res://Assets/Kla'ed/Base/PNGs/Kla'ed - Frigate - Base.png",
+		"enemy_texture": "res://Assets/Nautolan/Designs - Base/PNGs/Nautolan Ship - Frigate - Base.png",
+		"scale": Vector2(1.3, 1.3),
+		"hp_arc_radius": 42.0,
+		"tint": Color(1.0, 0.95, 0.7, 1.0)
+	}
+}
+
+# Crossfire upgrades for a whole ship type, for the rest of the match.
+# "weapon": changes to its first weapon. "escort_shield": given at launch to the nearest ship
+# at most "escort_distance" behind.
+const PASSIVES := {
+	"Railgun": {
+		"name": "Long barrels",
+		"text": "Its main gun reaches\n700 units instead of 650",
+		"weapon": {"shape": {"type": "cone", "angle": 30.0, "range": 700.0}}
+	},
+	"Torpedo": {
+		"name": "Heavy warheads",
+		"text": "Its explosions are wider:\n160 units instead of 120",
+		"weapon": {"splash_radius": 160.0}
+	},
+	"Bulwark": {
+		"name": "Escort shield",
+		"text": "Gives a 25 shield to the\nnearest ship right behind it",
+		"escort_shield": 25.0,
+		"escort_distance": 150.0
+	}
+}
+
+# Crossfire upgrades for one ship, used once in the next wave. The player aims them.
+#   line     every enemy on a line starting at the ship: half_width, range, angle (either side of ahead)
+#   circle   an explosion around the chosen point:       radius, range, delay
+#   shield   every ally in a cone in any direction:      angle (either side), range, shield
+const ACTIVES := {
+	"Railgun": {
+		"name": "Piercing beam",
+		"text": "Line, 900 units long:\n60 damage to every enemy on it",
+		"shape": "line", "half_width": 40.0, "range": 900.0, "angle": 60.0,
+		"weapon": {"type": "gun", "look": "pierce", "damage": 60.0, "shield_multiplier": 2.0, "shape": {}}
+	},
+	"Torpedo": {
+		"name": "Big torpedo",
+		"text": "Circle, up to 500 units away:\n80 damage after 1 s",
+		"shape": "circle", "radius": 150.0, "range": 500.0, "delay": 1.0,
+		"weapon": {"type": "torpedo", "look": "torpedo", "damage": 80.0, "shield_multiplier": 0.5, "shape": {}, "ignores_front_armor": true, "splash_damage": 80.0, "splash_radius": 150.0}
+	},
+	"Bulwark": {
+		"name": "Shield wave",
+		"text": "Cone, any direction:\n40 shield to every ally in it",
+		"shape": "shield", "angle": 45.0, "range": 300.0, "shield": 40.0
 	}
 }
 
@@ -112,6 +175,22 @@ const SHIP_ANIMATIONS := {
 			"release": [13, 34],
 			"destruction_sheet": "res://Assets/Nautolan/Destruction/PNGs/Nautolan Ship - Dreadnought.png",
 			"destruction_start": 3
+		}
+	},
+	"Turret": {
+		"player": {
+			"weapon_sheet": "res://Assets/Kla'ed/Weapons/PNGs/Kla'ed - Frigate - Weapons.png",
+			"charge": [0, 2],
+			"release": [3, 5],
+			"destruction_sheet": "res://Assets/Kla'ed/Destruction/PNGs/Kla'ed - Frigate - Destruction.png",
+			"destruction_start": 2
+		},
+		"enemy": {
+			"weapon_sheet": "res://Assets/Nautolan/Weapons/PNGs/Nautolan Ship - Frigate - Weapons.png",
+			"charge": [0, 4],
+			"release": [5, 8],
+			"destruction_sheet": "res://Assets/Nautolan/Destruction/PNGs/Nautolan Ship - Frigate.png",
+			"destruction_start": 2
 		}
 	}
 }
@@ -199,3 +278,11 @@ const ENEMY_FLEETS := {
 const FLEET_ORDER := ["4 Railguns", "4 Torpedo ships", "4 Bulwarks", "2 Bulwarks + 2 Railguns behind", "2 Bulwarks + 2 Torpedo ships behind", "1 Bulwark + 3 Railguns behind", "2 Torpedo ships + 2 Railguns behind", "2 Bulwarks + 1 Railgun + 1 Torpedo ship behind"]
 
 const SHIP_TYPE_ORDER := ["Railgun", "Torpedo", "Bulwark"]
+
+
+# The weapons of a ship type, with or without its passive upgrade.
+static func weapons_of(type: String, upgraded: bool) -> Array:
+	var weapons: Array = SHIP_STATS[type]["weapons"].duplicate()
+	if upgraded and PASSIVES[type].has("weapon"):
+		weapons[0] = weapons[0].merged(PASSIVES[type]["weapon"], true)
+	return weapons

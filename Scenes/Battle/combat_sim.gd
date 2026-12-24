@@ -53,6 +53,7 @@ class Ship:
 	var shield := 0.0
 	var max_shield := 0.0
 	var pending_hits: Array[Hit] = []
+	var has_active := false # An unused active upgrade.
 
 	func is_active() -> bool:
 		return alive and not escaped
@@ -80,11 +81,21 @@ class Torpedo:
 	# Where the target is, or was last seen.
 	var target_x: float
 	var target_y: float
+	# Only for those the player aims: no target, and seconds left before they explode at that point.
+	var is_aimed := false
+	var time_left := 0.0
 
 
 class Explosion:
 	var torpedo: Torpedo
 	var hits: Array[Hit] = []
+
+
+# An active upgrade used during a step. aim: from the ship, in units (see clamp_aim).
+class ActiveShot:
+	var source: Ship
+	var aim: Vector2
+	var shielded: Array[Ship] = []
 
 
 var ships: Array[Ship] = []
@@ -100,7 +111,9 @@ var exit_depth := 0.0
 var hits: Array[Hit] = [] # Guns and volleys.
 var launches: Array[Torpedo] = []
 var explosions: Array[Explosion] = []
+var active_shots: Array[ActiveShot] = []
 
+var _ordered_shots: Array[ActiveShot] = [] # Fired during the next step.
 # Once two ships are further past each other than this, neither can hit the other.
 var _rear_reach := 0.0
 var _next_id := 0
@@ -119,7 +132,8 @@ static func start_y(is_player: bool, behind: float) -> float:
 
 
 # place: units from the left edge, then units behind the ship's own front line.
-func add_ship(is_player: bool, type: String, place: Vector2) -> Ship:
+# upgraded: with the passive upgrade of its type (Crossfire).
+func add_ship(is_player: bool, type: String, place: Vector2, upgraded := false) -> Ship:
 	var stats: Dictionary = PrototypeShipData.SHIP_STATS[type]
 	var ship := Ship.new()
 	ship.id = _next_id
@@ -129,14 +143,14 @@ func add_ship(is_player: bool, type: String, place: Vector2) -> Ship:
 	ship.is_player = is_player
 	ship.x = place.x
 	ship.y = front_distance + place.y if is_player else -place.y
-	var speed := PrototypeShipData.SHIP_SPEED * pace
+	var speed: float = stats.get("speed", PrototypeShipData.SHIP_SPEED) * pace
 	ship.velocity = -speed if is_player else speed
 	ship.hp = stats["hp"]
 	ship.max_hp = stats["hp"]
 	ship.shield = stats.get("shield", 0.0)
 	ship.max_shield = ship.shield
 	ship.front_armor_multiplier = stats.get("front_armor_multiplier", 1.0)
-	for weapon_stats in stats["weapons"]:
+	for weapon_stats in PrototypeShipData.weapons_of(type, upgraded):
 		var weapon := _create_weapon(weapon_stats)
 		_rear_reach = maxf(_rear_reach, WeaponShape.max_behind(weapon.shape))
 		ship.weapons.append(weapon)
@@ -154,6 +168,7 @@ func step() -> void:
 	hits = []
 	launches = []
 	explosions = []
+	active_shots = []
 
 	for ship in ships:
 		if ship.is_active():
@@ -162,6 +177,10 @@ func step() -> void:
 	if not torpedoes.is_empty():
 		_move_torpedoes()
 
+	for shot in _ordered_shots:
+		if shot.source.is_active():
+			_fire_active(shot)
+	_ordered_shots.clear()
 	for ship in ships:
 		if not ship.is_active():
 			continue
@@ -195,6 +214,92 @@ func _apply_hit(ship: Ship, hit: Hit) -> void:
 	else:
 		hit.shield_damage = 0.0
 		ship.hp -= hit.damage
+
+
+func give_shield(ship: Ship, amount: float) -> void:
+	ship.shield += amount
+	ship.max_shield = maxf(ship.max_shield, ship.shield)
+
+
+# --- Active upgrades ---
+
+# The closest allowed aim. Aims are offsets from the ship, in units: towards where to fire,
+# and for a circle, exactly where it explodes.
+static func clamp_aim(ship: Ship, aim: Vector2) -> Vector2:
+	var stats: Dictionary = PrototypeShipData.ACTIVES[ship.type]
+	var ahead := Vector2(0.0, -1.0 if ship.is_player else 1.0)
+	if aim.is_zero_approx():
+		aim = ahead
+	match stats["shape"]:
+		"circle":
+			return aim.limit_length(stats["range"])
+		"line":
+			var limit := deg_to_rad(stats["angle"])
+			return ahead.rotated(clampf(ahead.angle_to(aim), -limit, limit)) * stats["range"]
+	return aim.normalized() * stats["range"]
+
+
+# The ships an active upgrade touches: enemies, or allies for a shield. For a circle, those inside
+# once the delay has passed, if they are still there.
+func active_targets(ship: Ship, aim: Vector2) -> Array[Ship]:
+	var stats: Dictionary = PrototypeShipData.ACTIVES[ship.type]
+	aim = clamp_aim(ship, aim)
+	var found: Array[Ship] = []
+	for target in ships:
+		if not target.is_active() or target == ship or (target.is_player == ship.is_player) != (stats["shape"] == "shield"):
+			continue
+		var offset := Vector2(target.x - ship.x, target.y - ship.y)
+		var is_inside := false
+		match stats["shape"]:
+			"line":
+				var along := offset.dot(aim.normalized())
+				is_inside = along >= 0.0 and along <= stats["range"] and absf(offset.cross(aim.normalized())) <= stats["half_width"]
+			"circle":
+				var later := offset + Vector2(0.0, target.velocity * stats["delay"])
+				is_inside = later.distance_to(aim) <= stats["radius"]
+			"shield":
+				is_inside = offset.length() <= stats["range"] and absf(aim.angle_to(offset)) <= deg_to_rad(stats["angle"])
+		if is_inside:
+			found.append(target)
+	return found
+
+
+# Uses the active upgrade of a ship during the next step. False if it has none left.
+func use_active(ship: Ship, aim: Vector2) -> bool:
+	if not ship.has_active or not ship.is_active():
+		return false
+	ship.has_active = false
+	var shot := ActiveShot.new()
+	shot.source = ship
+	shot.aim = clamp_aim(ship, aim)
+	_ordered_shots.append(shot)
+	return true
+
+
+func _fire_active(shot: ActiveShot) -> void:
+	var ship := shot.source
+	var stats: Dictionary = PrototypeShipData.ACTIVES[ship.type]
+	active_shots.append(shot)
+	match stats["shape"]:
+		"line":
+			var weapon := _create_weapon(stats["weapon"])
+			for target in active_targets(ship, shot.aim):
+				hits.append(_create_hit(ship, target, weapon, weapon.damage))
+		"circle":
+			var torpedo := Torpedo.new()
+			torpedo.source = ship
+			torpedo.weapon = _create_weapon(stats["weapon"])
+			torpedo.x = ship.x
+			torpedo.y = ship.y
+			torpedo.target_x = ship.x + shot.aim.x
+			torpedo.target_y = ship.y + shot.aim.y
+			torpedo.is_aimed = true
+			torpedo.time_left = stats["delay"]
+			launches.append(torpedo)
+		"shield":
+			shot.shielded = active_targets(ship, shot.aim)
+			for ally in shot.shielded:
+				give_shield(ally, stats["shield"])
 
 
 func no_more_shots_possible() -> bool:
@@ -260,6 +365,17 @@ func _create_weapon(stats: Dictionary) -> Weapon:
 func _move_torpedoes() -> void:
 	var still_flying: Array[Torpedo] = []
 	for torpedo in torpedoes:
+		if torpedo.is_aimed:
+			if torpedo.time_left <= FIXED_DT * 1.5:
+				torpedo.x = torpedo.target_x
+				torpedo.y = torpedo.target_y
+				explosions.append(_explode(torpedo))
+			else:
+				torpedo.x += (torpedo.target_x - torpedo.x) * FIXED_DT / torpedo.time_left
+				torpedo.y += (torpedo.target_y - torpedo.y) * FIXED_DT / torpedo.time_left
+				torpedo.time_left -= FIXED_DT
+				still_flying.append(torpedo)
+			continue
 		if torpedo.target.is_active():
 			torpedo.target_x = torpedo.target.x
 			torpedo.target_y = torpedo.target.y
@@ -388,13 +504,16 @@ func count_quiet_steps(stop_at_end: bool) -> int:
 	for ship in ships:
 		if not ship.is_active():
 			continue
-		var distance_to_line := exit_depth + (ship.y if ship.is_player else front_distance - ship.y)
-		next_event = minf(next_event, distance_to_line / absf(ship.velocity))
+		if ship.velocity != 0.0:
+			var distance_to_line := exit_depth + (ship.y if ship.is_player else front_distance - ship.y)
+			next_event = minf(next_event, distance_to_line / absf(ship.velocity))
 		for target in ships:
 			if target.is_player == ship.is_player or not target.is_active():
 				continue
 			var ahead := ship.distance_ahead(target)
 			var closing_speed := absf(ship.velocity) + absf(target.velocity)
+			if closing_speed == 0.0:
+				continue # Two turrets, never in range of each other.
 			battle_end = maxf(battle_end, (ahead + _rear_reach) / closing_speed)
 
 			for weapon in ship.weapons:

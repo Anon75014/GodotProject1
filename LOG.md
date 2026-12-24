@@ -8,6 +8,35 @@ It starts on 24 December 2026, with Crossfire. Before that, all the work was on 
 
 ## 24 December 2026
 
+### Third version of Crossfire
+
+| Area | Type | What was raised | Outcome |
+|---|---|---|---|
+| Crossfire | Decision | Build it all for playtesting: 25 s waves, the new base damage, passive and active upgrades, the Sentry. | Built. The longest match is now 10 minutes. |
+| Crossfire | Decision | Passive upgrades should be real upgrades, not trade-offs. | Long barrels keeps its cone, and Heavy warheads its reload. |
+| Crossfire | Test | Long barrels with a range of 800. | It alone won 99% of waves, against about 60% for the other two. Reduced to 700, which wins 68%. |
+| Crossfire | Test | Opponents that bought upgrades before their fleet was full, or kept replacing Sentries, lost to those that bought nothing. | They now fill their fleet first (the Builder upgrades from 8 ships), and buy a fixed number of Sentries. |
+| Crossfire | Test | What each purchase is worth in one wave between equal full fleets. | Passive upgrades are close to each other. Active ones are very strong for their price, above all Big torpedoes. Kept as they are for the playtest. |
+
+### Upgrades, a turret and base damage
+
+| Area | Type | What was raised | Outcome |
+|---|---|---|---|
+| Crossfire | Request | Two kinds of upgrades: passive for a whole ship type, active for one ship in the next wave, aimed by the player while time slows. | Three of each proposed, one per ship. Built, see above. |
+| Crossfire | Request | A turret for defense only, which stays until destroyed and then pays the enemy. | The Sentry is proposed. Built, see above. |
+| Crossfire | Request | A full Bulwark should hit the base hard by its weight, a Torpedo ship by its warheads, and a damaged ship only a little. | New formula proposed: full HP plus explosives, times the share of HP left. In simulations, matches last about 15 waves. |
+| Crossfire | Rejected | Half of the base damage guaranteed, however damaged the ship is. | It feels bad when an almost destroyed ship still hurts. |
+
+### First playtests of the second Crossfire version
+
+| Area | Type | What was raised | Outcome |
+|---|---|---|---|
+| Crossfire | Playtest | Waves come too fast to think about placement. | 25 s proposed, perhaps 30 s once there are upgrades. Built, see above. |
+| Crossfire | Playtest | Hits on the base are too weak; letting ships through should feel punishing. | First proposal: 15 damage, half of it guaranteed however damaged the ship is. Replaced, see above. |
+| Crossfire | Test | Base damage from HP left plus weapon damage. | Bulwarks would hit almost twice as hard as the others, and matches would be decided earlier. Not recommended. |
+| Crossfire | Playtest | The shop is a bit empty. | Order proposed: upgrades, new ships, turrets, technology tree. Every addition should change where ships are placed. |
+| Crossfire | Test | Each ship earns scrap at every launch, instead of base upgrades. | A useful balancing tool, kept for when there is more to buy. |
+
 ### Keeping the documents true
 
 | Area | Type | What was raised | Outcome |
