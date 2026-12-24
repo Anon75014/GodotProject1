@@ -91,6 +91,8 @@ var ships: Array[Ship] = []
 var torpedoes: Array[Torpedo] = [] # In flight.
 # Set before adding ships. Only tests need to change it here.
 var pace := PrototypeShipData.BATTLE_PACE
+# How far past the opposing front line ships leave the field. Crossfire moves it back to the bases.
+var exit_depth := 0.0
 
 # What happened during the last step, for the display.
 var hits: Array[Hit] = [] # Guns and volleys.
@@ -99,6 +101,7 @@ var explosions: Array[Explosion] = []
 
 # Once two ships are further past each other than this, neither can hit the other.
 var _rear_reach := 0.0
+var _next_id := 0
 
 
 # "31" is column 3, row 1 of the former grid. "225:50" is 225 units from the left, 50 behind the front line.
@@ -117,7 +120,8 @@ static func start_y(is_player: bool, behind: float) -> float:
 func add_ship(is_player: bool, type: String, place: Vector2) -> Ship:
 	var stats: Dictionary = PrototypeShipData.SHIP_STATS[type]
 	var ship := Ship.new()
-	ship.id = ships.size()
+	ship.id = _next_id
+	_next_id += 1
 	ship.type = type
 	ship.priority = stats.get("priority", "")
 	ship.is_player = is_player
@@ -138,6 +142,11 @@ func add_ship(is_player: bool, type: String, place: Vector2) -> Ship:
 	return ship
 
 
+# Drops ships that are destroyed or gone, so that long matches stay fast. Changes no result.
+func forget_inactive_ships() -> void:
+	ships = ships.filter(func(ship): return ship.is_active())
+
+
 # Advances one fixed step: move everything, choose every shot and explosion, then apply all damage together.
 func step() -> void:
 	hits = []
@@ -147,7 +156,7 @@ func step() -> void:
 	for ship in ships:
 		if ship.is_active():
 			ship.y += ship.velocity * FIXED_DT
-			ship.escaped = ship.y <= 0.0 if ship.is_player else ship.y >= FRONT_DISTANCE
+			ship.escaped = ship.y <= -exit_depth if ship.is_player else ship.y >= FRONT_DISTANCE + exit_depth
 	if not torpedoes.is_empty():
 		_move_torpedoes()
 
@@ -376,7 +385,7 @@ func _count_quiet_steps() -> int:
 	for ship in ships:
 		if not ship.is_active():
 			continue
-		var distance_to_line := ship.y if ship.is_player else FRONT_DISTANCE - ship.y
+		var distance_to_line := exit_depth + (ship.y if ship.is_player else FRONT_DISTANCE - ship.y)
 		next_event = minf(next_event, distance_to_line / absf(ship.velocity))
 		for target in ships:
 			if target.is_player == ship.is_player or not target.is_active():

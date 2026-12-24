@@ -1,29 +1,31 @@
 extends CanvasLayer
 
-@onready var play = $"BoxContainer/VBoxContainer/BaseHBoxContainer/BasePlayButton"
-@onready var sim = $"BoxContainer/VBoxContainer/SimHBoxContainer/SimButton"
-@onready var dev_row = $"BoxContainer/VBoxContainer/DevHBoxContainer"
-@onready var map_row = $"BoxContainer/VBoxContainer/MapHBoxContainer"
+@onready var combat = $"BoxContainer/VBoxContainer/BaseHBoxContainer/BasePlayButton"
+@onready var crossfire = $"BoxContainer/VBoxContainer/SimHBoxContainer/SimButton"
+@onready var roguelite = $"BoxContainer/VBoxContainer/DevHBoxContainer/DevMapButton"
+@onready var unused_row = $"BoxContainer/VBoxContainer/MapHBoxContainer"
 
 # Called when the node enters the scene tree for the first time.
 func _ready():
-	play.text = "MAP TEST"
-	sim.text = "COMBAT TEST"
-	dev_row.visible = false
-	map_row.visible = false
-	play.grab_focus()
+	combat.text = "COMBAT TEST"
+	crossfire.text = "CROSSFIRE TEST"
+	# Not built yet: see "Next" in STATUS.md.
+	roguelite.text = "ROGUELITE TEST (SOON)"
+	roguelite.disabled = true
+	unused_row.visible = false
+	combat.grab_focus()
 
 func _on_play_button_pressed():
-	get_tree().change_scene_to_file("res://Scenes/Maps/map.tscn")
+	get_tree().change_scene_to_file("res://Scenes/Maps/Fight_node_2.tscn")
 
 func _on_sim_button_pressed():
-	get_tree().change_scene_to_file("res://Scenes/Maps/Fight_node_2.tscn")
+	get_tree().change_scene_to_file("res://Scenes/Maps/Crossfire.tscn")
 
 func _on_devmap_button_pressed():
-	get_tree().change_scene_to_file("res://Scenes/Maps/map.tscn")
+	pass # Roguelite Test
 
 func _on_map_button_pressed():
-	get_tree().change_scene_to_file("res://Scenes/Maps/Fight_node_2.tscn")
+	pass
 	
 	
 # Processes keyboard events

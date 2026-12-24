@@ -1,12 +1,12 @@
 # Status
 
-Last updated: 23 December 2026
+Last updated: 24 December 2026
 
 Where the prototype stands. The rules and goals live in `PROTOTYPE.md`.
 
 The first version of the prototype is built and playable. After the first playtest, combat felt too slow, so `PROTOTYPE.md` describes new rules. **The build has them all, with weapon shapes (step 7) replacing the rear guns (step 3).**
 
-**Now:** the three ships are balanced against each other at 4 against 4. What is still unknown is how hard the enemy fleets are, and whether the fights are fun.
+**Now:** the three ships are balanced against each other at 4 against 4. Two directions for the full game are being explored: a **roguelite run** and a **base battle**. The base battle, called **Crossfire** for now, is built and ready to playtest. Its rules are in `PROTOTYPE.md`.
 
 ## Build order
 
@@ -33,15 +33,17 @@ The first version of the prototype is built and playable. After the first playte
 | Faster, wider Railgun | Done (step 12), to be playtested |
 | Weaker shield | Done (step 13), playtested |
 | Faster torpedoes | Done (step 14), to be playtested |
-| Difficulty of the eight enemy fleets | To do (steps 15 to 18) |
-| Large battles | To do (step 19) |
+| Crossfire (base battle test) | Built (Base 1 and Base 2), **to be playtested** |
+| Roguelite run test | To do after it (Run 1 and Run 2) |
+| Difficulty of the eight enemy fleets | On hold (steps 15 to 18) |
+| Large battles | On hold (step 19) |
 | Subclasses | Later, after large battles |
 
 ## What works now
 
 **Navigation**
-- The start menu opens **Map Test** or **Combat Test**.
-- Clicking an enemy on the map also opens Combat Test.
+- The start menu opens **Combat Test** or **Crossfire Test**. **Roguelite Test** is listed but disabled until it is built.
+- The old map is no longer in the menu. Its files are kept.
 - Project window is now configured for a portrait baseline (540x1200) with stretch enabled.
 
 **Setup**
@@ -67,6 +69,15 @@ The first version of the prototype is built and playable. After the first playte
 - A Bulwark's volley lights up both side arcs, over the exact area it hits.
 - Damage numbers float up from the ship that was hit; bigger hits get bigger numbers. Damage to a shield is blue.
 - Retry returns to setup with the exact same recruited/placed ships and selected fleet.
+
+**Crossfire**
+- Waves, bases and enemy changes are in `Scenes/Battle/crossfire_match.gd`, with no graphics. Combat is the same `combat_sim.gd`.
+- The screen is `Scenes/Maps/crossfire.gd`. It extends the Combat Test screen, so changes to one can affect the other.
+- Both bases are HP bars along the back edges. The faint ships in each zone are the next wave.
+- The player moves ships freely, and drags one from the tray onto another to swap it: one per wave.
+- The enemy's change is circled and announced one wave ahead.
+- Time between waves (20 or 10 s) is chosen before Start. Pause works at any time, and ships can be moved during a pause.
+- Retry restores the starting formation and enemy fleet.
 
 **Data and visuals**
 - Stats are in `Custom_Ressources/PrototypeShipData.gd`. Each ship has a list of weapons, so adding one of an existing type and shape needs no combat code. Shapes are in `Scenes/Battle/weapon_shape.gd`, used by both combat and the range display. `BATTLE_PACE` there multiplies all speeds and divides all reloads, in the game and in simulations.
@@ -94,6 +105,10 @@ Run after any change to combat rules or ship stats, from the project folder:
 
 The expected results for each step are in `PROTOTYPE.md`. The build is tested against the "Faster Railguns" column, which steps 13 and 14 do not change. Two fights were added to the original nine: B31 against B31, and T21 T31 against R31. Four more tests check that the shot that breaks a shield does not touch HP, that a Torpedo ship destroys a Bulwark before its volley, that one volley hits both sides, and that it only misses a Railgun exactly straight ahead. Every fight and example solution is tested at battle pace 0.75, 1 and 1.25.
 
+For the Crossfire rules (about 30 seconds):
+
+`godot --headless --path . --script res://Tests/crossfire_tests.gd`
+
 If stats changed on purpose, update the expected results in the script and in `PROTOTYPE.md`.
 
 To watch one battle against each fleet, at normal speed, after seeing the range of each ship:
@@ -108,11 +123,34 @@ From the project folder (about 30 seconds). Every ship combination fights every 
 
 Then open `Simulations/analysis.ipynb` and Run All. Its three charts show whether the triangle works, how every fleet does against every other one (a win matrix), and whether placement matters. The first cell explains how to compare two runs before and after a stat change.
 
-With `-- --fleets`, it tests likely formations against the eight enemy fleets instead, to check how hard they are. The notebook does not show those results. Result files are not committed.
+For Crossfire, `res://Simulations/run_crossfire.gd` prints the base damage between fleets and the results of full matches. Add `-- --interval=10` to change the time between waves. It is slow in one go: run `--table`, `--fixed` and `--changing` at the same time (about a minute each).
+
+With `-- --fleets`, the first simulation tests likely formations against the eight enemy fleets instead, to check how hard they are. The notebook does not show those results. Result files are not committed.
 
 ## Next
 
-One at a time, stopping after each for testing. After steps 1 to 5, run the reference fights and compare them with that step's column in `PROTOTYPE.md`.
+One at a time, stopping after each for testing. Combat Test and its reference fights must keep working after every step.
+
+### Now: playtest Crossfire
+
+- ~~**Base 1. Simulate it.**~~ Done. ~~Add waves and bases to the headless simulation, using the same combat code. Compare with the table in `PROTOTYPE.md`, at 10 and 20 s between waves.~~ The numbers match.
+- **Base 2. Make it playable.** Built, waiting for a playtest. Play at least three matches at each interval, then fill in the table below.
+- **Then decide:** if it is fun, discuss scrap and buying ships before building them. If not, go to the roguelite run test.
+
+| Date | Enemy fleet | Interval | Waves played | Did I change my formation? | Was it fun to watch? | Another match at once? |
+|---|---|---|---|---|---|---|
+| | | | | | | |
+
+### After that: roguelite run test
+
+- **Run 1. Simulate runs of five fights,** with and without repairs.
+- **Run 2. Make it playable,** with one choice screen and no map.
+
+### On hold: balancing Combat Test
+
+Steps 15 to 19 come back once a direction is chosen. In a base battle or a run, ships and HP lost matter more than a simple win rate.
+
+### All steps so far
 
 1. ~~**Pace.**~~ Done. Pace 1 feels right.
 2. ~~**Bulwark.**~~ Built, waiting for a playtest.
@@ -129,18 +167,18 @@ One at a time, stopping after each for testing. After steps 1 to 5, run the refe
 13. ~~**Weaker shield.**~~ Done.
 14. ~~**Faster torpedoes.**~~ Built, waiting for a playtest.
 15. **Measure how hard each enemy fleet is.** Run the simulation with `-- --fleets` and show the results in the notebook. For each fleet: the share of formations that win, and the share that win losing at most one ship.
-16. **Play all eight fleets.** Up to five tries each. Fill in the table under Playtest plan.
+16. **Play all eight fleets.** Up to five tries each. Fill in the table under Playtest plan for the enemy fleets.
 17. **Tune the enemy formations,** not the ships. Compare steps 15 and 16, change one fleet at a time, then run step 15 again. Proposed target: 15 to 25% of formations beat a normal fleet.
 18. **Check for fragile wins.** Move one ship by 25 units in winning formations and see how often the win is lost.
 19. **Large battles.** First the win matrix at 8 or 10 ships per side, then a few battles by hand.
 
 Do not change the stats of the three ships during steps 15 to 18, unless a playtest shows a clear problem.
 
-Then, to discuss before building: subclasses, starting with Guardian against Reaver (see `PROTOTYPE.md`, To test later).
+Later, to discuss before building: subclasses, starting with Guardian against Reaver (see `PROTOTYPE.md`, To test later).
 
-## Playtest plan
+## Playtest plan for the enemy fleets
 
-One row per enemy fleet. The first two columns come from step 15, the others from playing.
+For steps 15 and 16. One row per enemy fleet. The first two columns come from step 15, the others from playing.
 
 | Enemy fleet | Formations that win | Win losing at most 1 ship | Tries before my first win | Ships lost in my best win | Did I know why I lost? | Did I want to retry? |
 |---|---|---|---|---|---|---|
@@ -231,6 +269,8 @@ Against the 14 other ship combinations, with 100 battles per pair. Target: every
 
 - **How hard the game is.** They compare fleets with each other, while a player sees the enemy and adapts. Steps 15 and 16 answer that.
 - **Whether it holds in large battles.** That is step 19.
+- **Whether it holds in a base battle.** With 10 s between waves, survivors meet the next wave and some winners change.
+- **Which ship is best.** The matrix shows neither how fast a fleet wins, nor which ships kill and which absorb shots. See "What a win matrix can and cannot say" in `PROTOTYPE.md`.
 
 ## Playtest notes
 
@@ -279,4 +319,8 @@ Against the 14 other ship combinations, with 100 battles per pair. Target: every
 - 2026-12-23: The Torpedo ship's shield goes from 60 to 25, because 4 Torpedo ships were too strong for a fleet of a single ship type.
 - 2026-12-23: Torpedo reload goes from 1.25 to 1.1 s, because Bulwarks were a bit too strong. Lower Bulwark HP was rejected: two torpedoes would still be needed.
 - 2026-12-23: The three ships look balanced. Next come the enemy fleets, then large battles, then subclasses. The order is a proposal.
+- 2026-12-24: Two directions are explored: a roguelite run and a base battle. The base battle test comes first.
+- 2026-12-24: The base battle is called Crossfire for now. Waves launch every 20 s, bases have 150 HP, the player changes one ship per wave and the enemy one every two waves.
+- 2026-12-24: In the base battle, ships keep crossing without stopping, so that advantages do not pile up.
+- 2026-12-24: The fleet matrix is kept, but it will not grow with every new ship type. What replaces it is a proposal.
 - The exact numbers for these changes are proposals, to be tuned by playing.

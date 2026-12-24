@@ -4,6 +4,8 @@ What we want to build and the rules it follows. Progress lives in `STATUS.md`; t
 
 If the files disagree, this one wins for the prototype.
 
+The prototype has one combat system and three ways to use it: **Combat Test** (built), **Crossfire Test**, the base battle (next) and the **roguelite run test** (later). `DESIGN.md` explains the two directions.
+
 ## Two goals
 
 ### 1. A playable demo
@@ -220,6 +222,96 @@ Letting an enemy escape is a partial success, not a defeat.
 
 When a fleet is too easy or too hard, change its formation before any ship's stats. A stat changes every fight at once.
 
+## Crossfire (base battle test)
+
+A new mode beside Combat Test, which stays unchanged. The question: **is it fun to watch two fleets clash wave after wave, and to adjust your formation between waves?**
+
+All numbers here are proposals.
+
+### Rules
+
+Combat rules and ship stats are the same as in Combat Test, except for these:
+
+1. Each side has a base with **150 HP**, along the back edge of its placement zone: 220 units behind its front line.
+2. Each side has a formation of up to 4 ships. All of it launches at the start, then again every **20 s**. 10 s is available as a setting, to compare. New ships start with full HP and shield, wherever the previous wave is.
+3. A ship that reaches the enemy base hits it once and leaves the field. It no longer leaves at the front line.
+4. Base damage is **10 x the share of HP the ship has left**. A Railgun with 40 of its 80 HP deals 5. Shields do not count.
+5. Ships keep their target rules when two waves overlap. A Bulwark can hit each enemy ship once, including ships of the next wave.
+6. The match ends when a base reaches 0 HP. If both do in the same step, it is a draw. After 8 minutes, the base with more HP wins.
+
+**Changes between waves**
+
+7. The player can move ships freely at any time. The change applies from the next wave.
+8. The player can change the type of **one ship per wave**, or add one if the fleet has fewer than 4. Ships cannot be removed during a match.
+9. The enemy changes **one ship every two waves**: in waves 3, 5, 7 and so on. The player sees the change as soon as the previous wave launches.
+10. The enemy picks the counter to the ship type the player uses most, and puts it in place of a ship that type would beat. It never has more than 3 of the type it adds.
+
+### Playable version
+
+- The player picks one of the eight enemy fleets and the time between waves, places up to 4 ships and presses Start.
+- During the battle, both formations of the next wave stay visible as faint ships in their zones. The player drags their own to move them.
+- Dragging a ship from the tray onto one of these ships replaces it. The tray is dimmed once the change of this wave is used.
+- The enemy ship that changes in the next wave is circled, and announced at the top of the screen.
+- The screen shows both base HP bars, the time until the next wave, and a pause button. The formation can be edited during a pause.
+- When a ship hits a base, show the damage as a number, as for ships.
+- No scrap, no shop, no larger fleets during the match.
+
+### Simulation
+
+`Simulations/run_crossfire.gd` runs without graphics, with the same match code as the game. Damage is in base HP.
+
+**Do changes matter?** 72 matches per line: each enemy fleet against the eight fleets and its example solution, used by a simple player. That player either never changes, or turns one ship per wave into the counter to the enemy's most common type.
+
+| Time between waves | Player | Wins | Losses | Draws | Typical match | Reach the 8-minute limit |
+|---|---|---|---|---|---|---|
+| 20 s | Never changes | 28% | 69% | 3% | 3 min 35 | 2 of 72 |
+| 20 s | Changes one ship per wave | **75%** | 24% | 1% | 3 min 56 | 0 of 72 |
+| 10 s | Never changes | 21% | 65% | 14% | 3 min 16 | 18 of 72 |
+| 10 s | Changes one ship per wave | 69% | 31% | 0% | 4 min 05 | 11 of 72 |
+
+**Fixed fleets, 10 waves.** Each cell is the total damage: to the second fleet's base / to the first fleet's base. An earlier throwaway simulation gave the same numbers.
+
+| First fleet | Second fleet | Every 20 s | Every 10 s | Every 10 s, without the last wave |
+|---|---|---|---|---|
+| 4 Railguns | 4 Torpedo ships | 256 / 0 | 40 / 0 | 0 / 0 |
+| 2 Bulwarks + 2 Railguns | 2 Bulwarks + 2 Torpedo ships | 0 / 150 | 0 / 69 | 0 / 54 |
+| 2 Bulwarks + 2 Railguns | 2 Bulwarks + 1 Railgun + 1 Torpedo ship | 273 / 93 | 144 / 4 | 112 / 0 |
+| 1 Bulwark + 3 Railguns | 2 Torpedo ships + 2 Railguns | 25 / 62 | 0 / 20 | 0 / 0 |
+| 2 Bulwarks + 2 Torpedo ships | 2 Bulwarks + 1 Railgun + 1 Torpedo ship | 72 / 100 | 99 / 10 | 79 / 0 |
+
+What it shows:
+
+- **At 20 s, fixed fleets repeat the same wave,** because waves never meet and combat has no luck. Only a change of formation makes the next wave different.
+- **At 10 s, most of the advantage disappears.** Damaged survivors meet a fresh wave about 200 units away. The last wave meets nobody, so its damage must be counted apart: in a real match, waves keep coming.
+- **At 10 s, more than half of the pairs of different fleets (15 of 28) end up never damaging a base,** even 4 Railguns against 4 Torpedo ships. This is why 20 s is the default.
+- **15 s is not a good compromise:** survivors would be inside the enemy zone just as the new ships appear there.
+- **Five of the eight fleets never damage a base when they face themselves.** This is why a match needs a time limit.
+
+### Did it work?
+
+- Did you want to change your formation between waves? Did it make a visible difference?
+- Could you tell which side was winning, and why?
+- Which interval felt better?
+- Did you want to play another match at once?
+
+If watching and adjusting is not fun, a shop will not fix it: go to the roguelite run test. If it is fun, the next step is scrap and buying ships.
+
+## Roguelite run test
+
+After the base battle test. The question: **how worn down is a fleet after several fights, and are the choices between fights interesting?** All numbers are proposals.
+
+- **Start:** 4 ships, one of each type plus one the player chooses.
+- **Five fights,** against 2, 3, 3, 4 and 4 enemy ships. Up to 4 ships fight at once.
+- **Between fights:** HP carries over, destroyed ships are gone, shields recharge.
+- **After each fight, pick one bonus:** repair every ship by 40% of its maximum HP, recruit one basic ship, or give one ship 25% more HP and damage.
+- **Then pick the next fight:** a normal one, or one with one more enemy ship that gives two bonuses. Both fleets are visible.
+- **End:** the run is won after the fifth fight, and lost when no ship is left. Escaped enemies do not come back yet, but count them.
+- **Record after each fight:** ships alive, total HP left, enemies escaped, bonus chosen.
+
+Simulate it first. Play thousands of runs that always repair, then runs that never repair. For each fight, try 1, 10 or 50 formations and keep the best, to imitate a weak, an average and a strong player. Then make it playable with one simple choice screen, without a map.
+
+First target: an average player wins 50 to 60% of runs, with about half the fleet left. If everyone always picks repair, wear is too high. If nobody does, it is too low.
+
 ## Simulation
 
 Runs in Godot without graphics, using the same combat code and ship data as the demo.
@@ -294,6 +386,40 @@ For the enemy fleets, proposed and not confirmed:
 - Every fleet can also be beaten while losing at most one ship, because losses will carry over between fights.
 - Every fleet can be beaten by at least three different ship combinations.
 
+### What a win matrix can and cannot say
+
+The fleet matrix in `Simulations/analysis.ipynb` is a good way to find broken numbers. Players of Mechabellum made a similar one, unit against unit, and the discussion around it shows how such a table can mislead. The same limits apply here.
+
+| Limit | What it means for us |
+|---|---|
+| **It looks at one matchup at a time.** A unit that beats many others alone is not always the best in a real army. | Our matrix compares whole fleets, so it already includes some teamwork. A real run or match still asks for more: one fleet must face several different enemies. |
+| **Beating a counter is not the same as being strong.** | 4 Railguns beat 4 Torpedo ships 99% of the time, but win only 46% on average. Read whole rows, not single cells. |
+| **It ignores speed.** Winning slowly can be much worse than winning fast. | Ships cross once, so time matters even more. Also report how long the winner needs. |
+| **It mixes killing and holding.** Some ships are useful because they absorb shots, not because they destroy enemies. | Report damage dealt and damage taken for each ship type, separately. |
+| **It needs equal costs.** Their table matches armies of similar cost. | Every ship counts as one for now. Once ships have prices, compare fleets of equal price, not equal size. |
+| **Placement can reverse a result.** | Each of our cells is an average over 100 formations. A cell near 50% can mean an even fight, or one decided by placement. |
+| **The average treats every enemy as equally common.** | In the game, some fleets will appear more often. Once that is known, give them more weight. |
+
+A good or bad cell is a reason to look closer, not a reason to change a stat.
+
+### When there are more ship types
+
+The full fleet matrix grows too fast. With fleets of 4 ships:
+
+| Ship types | Different fleets | Matchups |
+|---|---|---|
+| 3 (now) | 15 | 105 |
+| 6 | 126 | 7,875 |
+| 12 (three ships and their nine branches) | 1,365 | 930,930 |
+
+Larger fleets make it worse: with 10 ships and only 3 types, there are already 66 fleets. So, from the first subclass on:
+
+1. **Keep the full fleet matrix for the three base ships only.**
+2. **Add a ship matrix:** each type against each other type, at equal cost. With 12 types, that is 66 matchups. Use it to check counters, not overall strength. Grade each result by HP left, as well as win or loss.
+3. **Use a fixed set of about 20 reference fleets** for overall strength. Swap one ship for the new type and see what changes.
+
+These three points are proposals.
+
 Simulation finds broken numbers. It does not tell us whether a fight is fun or readable; only playing does.
 
 ## To test later
@@ -331,7 +457,7 @@ For each branch, all at the same level:
 
 ## Out of scope
 
-XP, scrap, shops, levels and subclasses (see To test later), recruitment between battles, reserve ships, repairs, upgrades, kamikaze ships, active weapons, returning enemies, separate rear armor values, drones, shields that recharge or protect other ships, further ship types, final art and sound. The existing map can stay as a way into a battle but gets no new features.
+Except where the roguelite run test needs them: XP, scrap, shops, levels and subclasses (see To test later), recruitment between battles, reserve ships, repairs, upgrades, kamikaze ships, active weapons, returning enemies, separate rear armor values, drones, shields that recharge or protect other ships, further ship types, final art and sound. The existing map can stay as a way into a battle but gets no new features.
 
 Subclasses and new ship types come after these three are balanced and fun, in small and large battles.
 

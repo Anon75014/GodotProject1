@@ -16,6 +16,24 @@ Main influences: Mechabellum (placement, counters), Slay the Spire (run structur
 
 What makes it different: **fleets cross**, so passing beside an enemy matters as much as facing it, and **enemies that escape come back**.
 
+## Two directions
+
+Two ways to turn the combat into a full game are being explored. [Decided] They share the ships, the combat rules, free placement and fleets that cross without stopping. The base battle is tested first, because its first version is small.
+
+| | Roguelite run | Base battle: Crossfire (working name) |
+|---|---|---|
+| One game | A series of separate fights | One match, with a new wave at a fixed interval |
+| Your fleet | Damage and losses carry over | The whole fleet launches again with each wave |
+| Between fights | Repair, recruit or upgrade, then choose the next fight | Buy ships while the battle runs |
+| Ships that cross | Escape, and may return later | Damage the enemy base |
+| You lose when | You have no ships left | Your base reaches 0 HP |
+| Main fun | Surviving with what is left | Growing an army and countering the enemy |
+| Main risk | Wear feels like a punishment | Matches feel passive or one-sided |
+
+They could merge later: a run where each fight is a short base battle, with an upgrade between them. [Proposed]
+
+Below, **Run structure** and **Persistence** are about the roguelite run only. **Crossfire** has its own section. Everything else is shared.
+
 ## Principles
 
 - Mobile is the target platform, for short sessions such as train rides. [Decided]
@@ -28,6 +46,7 @@ What makes it different: **fleets cross**, so passing beside an enemy matters as
 - No randomness inside combat (no misses, no crits). Randomness belongs in the map, rewards and enemy fleets. [Proposed]
 - The enemy formation is visible before placement. [Proposed]
 - Counters come from visible physical rules, not a damage type vs armor type table. [Proposed]
+- A ship's value depends on its allies, its position and its enemies. No ship should be the best answer everywhere, and a counter should be a good idea, not an automatic win. [Proposed]
 
 ## Combat
 
@@ -131,11 +150,51 @@ Before a fight, the crew evacuates a ship and leaves it on autopilot, ready to b
 - The game warns the player before they blow up their last ship, since that ends the run. [Proposed]
 - It could be the first active weapon to build, because it needs no aiming. In simulations, it detonates when the most enemies are in range. [Proposed]
 
+## Base battle: Crossfire
+
+Inspired by Direct Strike. The player builds an army that fights on its own, wave after wave.
+
+- The player's army is kept and launched again with every wave. [Decided]
+- Ships never stop: they cross, as in the rest of the game. This way, advantages do not pile up as they do in Direct Strike. [Decided]
+- Survivors of a wave can meet the next enemy wave. [Decided]
+- Ships that get through damage the enemy base. A base at 0 HP loses. [Decided]
+- A ship hits the base once, then is gone. If ships stayed there and kept firing, advantages would pile up again. [Proposed]
+- Base damage is a fixed value per ship, multiplied by the share of HP it has left. [Proposed]
+- Changes to the army apply from the next wave. A pause button is always available. [Proposed]
+- Both sides earn scrap over time and buy ships while the battle runs. Income grows, so that matches end. [Proposed]
+- One match lasts 5 to 8 minutes. [Proposed] The first test aims for 3 to 4, with 150 HP per base.
+- In the first test there is no scrap. The player can change one ship per wave, and the enemy one ship every two waves, announced one wave ahead. [To test]
+
+**The time between waves decides what kind of game it is.** A ship needs 15 to 18 s to reach the enemy base.
+
+| Time between waves | What happens |
+|---|---|
+| 20 s | Waves never meet. Each wave is a separate fight, and with the same two fleets it always gives the same result. |
+| 10 s | Survivors meet the next wave, already damaged. Much less damage reaches the bases, and often none. |
+
+In a throwaway simulation at 10 s, base damage per wave stopped growing after about five waves. This supports the idea that advantages do not pile up. But at 10 s they often disappear completely, so the first version uses 20 s, with 10 s as a setting. Details are in `PROTOTYPE.md`. [To test]
+
+**What to watch**
+
+- Tension must come from the two base HP bars and from adapting to the enemy, since there is no front line.
+- Some equal fleets destroy each other completely, so neither base is ever hit.
+- If the army never changes, there is nothing to do. The player needs a decision at almost every wave.
+
+**Open questions**
+
+- What does the player see of the enemy's next wave? In the first test: all of it.
+- Do ships gain levels and branches here, or are branches bought?
+- Is the kamikaze useful here, when ships come back with every wave?
+
 ## Run structure
+
+This section and Persistence are about the roguelite run.
 
 - A run ends only when every ship is lost, including the reserve. Losing one battle does not end it. There is no flagship. [Decided]
 - Even a single damaged ship can still win a run if it is managed well. [Decided]
-- Branching map in the style of Slay the Spire. A version already exists in the Godot project. [Proposed to keep]
+- The choice between fights is still open. A branching map exists in the Godot project, but the game should not be a copy of Slay the Spire, and a complex map may not be a good direction. [Decided in principle]
+- Ideas raised for it: optional paths that give XP or bonuses but cost damage, and going back to a shop. [Idea]
+- Start without a map: after each fight, pick one bonus, then choose between a normal fight and a harder one with a better reward. [Proposed] The first test is in `PROTOTYPE.md`.
 - After each fight, pick one of three rewards or take scrap instead. [Proposed]
 - Nodes: fight, elite, shipyard (repair or upgrade), shop, event. [Proposed]
 - Fights of increasing difficulty come first; unique bosses can come later. [Decided]
@@ -155,6 +214,8 @@ Before a fight, the crew evacuates a ship and leaves it on autopilot, ready to b
 - Sacrificing a high-level ship that is no longer needed is a valid strategy: a kamikaze passes on part of its XP, which helps a player change fleet style during a run. [Decided in principle]
 
 ### What the map shows
+
+These rules apply if the run has a map. With a simple choice of fights, the same idea holds: a general picture, not every detail.
 
 - The map gives a general idea of the fleets on each path, without full detail, so the player can plan a build towards the boss. [Decided]
 - Some surprises and blind choices remain, so that experienced players do not get bored. [Decided]
@@ -212,6 +273,7 @@ The closer the fight, the more the player sees [Proposed]:
 
 ## Open questions
 
+- Which direction is more fun: the roguelite run, the base battle, or both together?
 - How many ships fight at once (about 10?), and how many can wait in reserve?
 - How does a lone ship survive the ship type that counters it?
 - How many active weapons per fight, and how strong?
