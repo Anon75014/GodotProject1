@@ -9,7 +9,7 @@ extends CanvasLayer
 func _ready():
 	combat.text = "COMBAT TEST"
 	crossfire.text = "CROSSFIRE TEST"
-	# Not built yet: see "Next" in STATUS.md.
+	# Not built yet: see docs/ROGUELITE.md.
 	roguelite.text = "ROGUELITE TEST (SOON)"
 	roguelite.disabled = true
 	unused_row.visible = false

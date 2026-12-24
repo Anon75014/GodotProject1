@@ -1,277 +1,698 @@
-extends "res://Scenes/Maps/Fight_node_2_portrait.gd"
-# Crossfire: two fleets launch wave after wave, and ships that get through damage the enemy base.
-# The rules are in crossfire_match.gd. This is the Combat Test screen, with the formation still
-# editable during the battle: the faint ships in each zone are the next wave.
+extends Node2D
+# The Crossfire screen. The player's fleet flies from left to right.
+# The rules, prices and scouting are in crossfire_match.gd, the opponents in crossfire_ai.gd.
+#
+#   spawn area   | base        combat area         enemy base (in the fog)
+#   -------------+--------------------------------------+----------------
+#   fleet layout | shop                                 | menu
+#
+# The fleet layout shows the next wave, seen from above at a smaller scale. Next to it is what the player
+# knows of the enemy fleet, facing it. Ships appear in the spawn area when their wave launches.
 
+const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd")
+const CombatSim = preload("res://Scenes/Battle/combat_sim.gd")
 const CrossfireMatch = preload("res://Scenes/Battle/crossfire_match.gd")
+const CrossfireAI = preload("res://Scenes/Battle/crossfire_ai.gd")
+const BattleView = preload("res://Scenes/Battle/battle_view.gd")
+const ShipView = preload("res://Scenes/Battle/ship_view.gd")
+const Placement = preload("res://Scenes/Battle/placement.gd")
+const WeaponShape = preload("res://Scenes/Battle/weapon_shape.gd")
 
-const INTERVALS := [20.0, 10.0]
-# Ship types the player can change between two waves.
-const CHANGES_PER_WAVE := 1
-const NEXT_WAVE_OPACITY := 0.45
-const BASE_BAR_HEIGHT := 18.0
+const SCREEN_SIZE := Vector2(1920, 1080)
+const BOTTOM_TOP := 730.0
+const FIELD_SCALE := BOTTOM_TOP / CombatSim.FIELD_WIDTH # Pixels per unit.
+const LEFT_EDGE := 1745.0 # Distance from the enemy front line to the left of the screen, in units.
+# Space drawn around the zones so that ships on their edge fit inside.
+const ZONE_PADDING := 55.0
+const SPAWN_WIDTH := (LEFT_EDGE - CrossfireMatch.FRONT_DISTANCE + ZONE_PADDING) * FIELD_SCALE
+const MENU_LEFT := 1480.0
+
+# Where the bases stand, in units: a rectangle in the middle of the field, against the spawn areas.
+const BASE_DEPTH := 95.0
+const BASE_WIDTH := 400.0
 const BASE_COLORS := {"player": Color(0.35, 0.9, 0.5), "enemy": Color(1.0, 0.4, 0.4)}
 const BASE_BLAST_RADIUS := 50.0
+const BASE_SHOT_TIME := 0.35
+const FOG_WIDTH := 590.0 # Hides the enemy base completely.
+const FOG_FADE := 220.0 # Width over which the fog thickens.
+const FOG_SPEED := 3.0 # How fast it lifts or returns, per second.
 
-var game: CrossfireMatch
-var interval: float = INTERVALS[0]
+# The two small fleet layouts.
+const LAYOUT_SCALE := 0.41
+const LAYOUT_TOP := BOTTOM_TOP + 36.0
+const LAYOUT_MARGIN := 12.0
+const PICK_DISTANCE := 60.0
+const UNSCOUTED_OPACITY := 0.45
+
+const PANEL_COLOR := Color(0.05, 0.07, 0.12, 0.92)
+const FLEET_COLOR := Color(0.1, 0.24, 0.16, 0.95)
+const SHOP_COLOR := Color(0.07, 0.11, 0.17, 0.95)
+const MENU_COLOR := Color(0.02, 0.02, 0.04, 0.97)
+const GOLD := Color(1.0, 0.85, 0.3)
+
+const CARD_TOP := 838.0
+const CARD_LEFT := 575.0
+const CARD_SIZE := Vector2(286, 226)
+const SHIP_TEXTS := {
+	"Railgun": "Heavy shots from far away\nBeats Torpedo ships",
+	"Torpedo": "Explosions that ignore armor\nBeats Bulwarks",
+	"Bulwark": "Front armor, side volleys\nBeats Railguns"
+}
+# After a slow frame, the battle slows down instead of jumping ahead.
+const MAX_FRAME_TIME := 0.1
+const ANY_OPPONENT := "Surprise me"
+
+enum Phase { SETUP, COMBAT, RESULT }
+enum Shop { SHIPS, BASE }
+
+var phase := Phase.SETUP
 var paused := false
-# Type of each player ship in the last wave, by loadout id. Compared to count the changes made since.
-var launched_types := {}
+var accumulator := 0.0
+var game: CrossfireMatch
+var opponent_choice := ANY_OPPONENT
+var opponent_style := ""
+# What the player had bought when the match started, restored by "Play again".
+var starting_ships: Array = [] # {"type", "place"}
+var starting_upgrades := 0
 
-var interval_button: Button
-var news_label: Label # At the top during a match: what the enemy changes.
+# The ship being dragged: {"type", "ship", "offset"}. "ship" is null when it comes from the shop.
+var drag := {}
+var drag_view: ShipView
+var ghost: ShipView # The dragged ship, where it will spawn.
+var ghost_type := ""
+
+var battle_view: BattleView
+var ghost_layer: Node2D
+var layout_layers := {} # For "player" and "enemy": turned like the battle view, but small.
+var layout_views := {} # ShipView for each OwnedShip shown in a layout.
+var base_shots: Array = [] # {"from", "to", "side", "elapsed"}, on screen.
+var overlay: Node2D # Drawn above the ships: fog and shots at bases.
+var fog := 1.0 # 1 hides the enemy base, 0 shows it.
+
+var shop := Shop.SHIPS
+var shop_tabs := {}
+var ship_cards: Array = [] # The nodes of the "Ships" tab.
+var wave_label: Label
+var base_labels := {}
+var layout_labels := {}
+var scrap_label: Label
+var income_label: Label
+var hint_label: Label
+var opponent_select: OptionButton
+var income_button: Button
+var start_button: Button
+var result_panel: PanelContainer
+var result_title: Label
+var result_label: Label
 
 
-func _build_layout() -> void:
-	enemy_zone_depth = CrossfireMatch.BASE_DEPTH
-	super()
+func _ready() -> void:
+	_build_layers()
+	_build_ui()
+	_new_match()
 
+
+# --- Layers ---
+
+func _build_layers() -> void:
+	battle_view = BattleView.new()
+	battle_view.place_landscape(Vector2(LEFT_EDGE * FIELD_SCALE, 0.0), FIELD_SCALE)
+	ghost_layer = _add_ship_layer(battle_view.transform)
+	add_child(battle_view)
+
+	overlay = Node2D.new()
+	overlay.draw.connect(_draw_overlay)
+	add_child(overlay)
+
+	for side in ["player", "enemy"]:
+		var front = _layout_rect(side == "player")
+		var padding = ZONE_PADDING * LAYOUT_SCALE
+		var x = front.end.x - padding if side == "player" else front.position.x + padding
+		layout_layers[side] = _add_ship_layer(Transform2D(PI * 0.5, Vector2.ONE * LAYOUT_SCALE / BattleView.ART_SCALE, 0.0, Vector2(x, LAYOUT_TOP)))
+
+
+func _add_ship_layer(with_transform: Transform2D) -> Node2D:
+	var layer = Node2D.new()
+	layer.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	layer.transform = with_transform
+	add_child(layer)
+	return layer
+
+
+# A side's place, in units of the battlefield.
+func _place_to_unit(place: Vector2) -> Vector2:
+	return Vector2(place.x, CrossfireMatch.FRONT_DISTANCE + place.y)
+
+
+# A place inside a layout layer. The enemy fleet faces the player's.
+func _place_to_layout(is_player: bool, place: Vector2) -> Vector2:
+	return Vector2(place.x, place.y if is_player else -place.y) * BattleView.ART_SCALE
+
+
+func _layout_to_screen(is_player: bool, place: Vector2) -> Vector2:
+	return layout_layers["player" if is_player else "enemy"].transform * _place_to_layout(is_player, place)
+
+
+func _screen_to_place(point: Vector2) -> Vector2:
+	return (layout_layers["player"].transform.affine_inverse() * point) / BattleView.ART_SCALE
+
+
+# --- Interface ---
 
 func _build_ui() -> void:
-	super()
-	# The Start button makes room for the interval above it. During a match, it pauses.
-	interval_button = Button.new()
-	interval_button.position = start_button.position
-	interval_button.size = Vector2(start_button.size.x, 48.0)
-	interval_button.pressed.connect(_on_interval_pressed)
-	ui_layer.add_child(interval_button)
-	start_button.position.y += 56.0
-	start_button.size.y -= 56.0
+	wave_label = _add_label(Rect2(660, 6, 600, 44), 26, HORIZONTAL_ALIGNMENT_CENTER)
+	base_labels["player"] = _add_label(Rect2(SPAWN_WIDTH + 12.0, 6, 300, 44), 24)
+	base_labels["enemy"] = _add_label(Rect2(1600, 6, 304, 44), 24, HORIZONTAL_ALIGNMENT_RIGHT)
+	layout_labels["player"] = _add_label(Rect2(LAYOUT_MARGIN, BOTTOM_TOP + 2.0, 180, 32), 17)
+	layout_labels["enemy"] = _add_label(Rect2(SPAWN_WIDTH - 192.0, BOTTOM_TOP + 2.0, 180, 32), 17, HORIZONTAL_ALIGNMENT_RIGHT)
+	for side in ["player", "enemy"]:
+		for labels in [base_labels, layout_labels]:
+			labels[side].modulate = BASE_COLORS[side].lightened(0.3)
 
-	news_label = Label.new()
-	news_label.position = fleet_select.position
-	news_label.size = fleet_select.size
-	news_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	news_label.clip_text = true
-	ui_layer.add_child(news_label)
+	# Shop: tabs on the left, what they sell on the right.
+	scrap_label = _add_label(Rect2(SPAWN_WIDTH + 16.0, 742, 180, 44), 34)
+	scrap_label.modulate = GOLD
+	income_label = _add_label(Rect2(SPAWN_WIDTH + 16.0, 784, 180, 30), 18)
+	hint_label = _add_label(Rect2(CARD_LEFT + 60.0, 742, 820, 76), 18)
+	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for tab in [[Shop.SHIPS, "Ships"], [Shop.BASE, "Base"]]:
+		var button = _add_button(Rect2(SPAWN_WIDTH + 16.0, CARD_TOP + (tab[0] * 80.0), 156, 68), 22, _open_shop.bind(tab[0]))
+		button.text = tab[1]
+		button.toggle_mode = true
+		shop_tabs[tab[0]] = button
+	for i in range(PrototypeShipData.SHIP_TYPE_ORDER.size()):
+		_build_ship_card(PrototypeShipData.SHIP_TYPE_ORDER[i], _card_rect(i))
+	income_button = _add_button(_card_rect(0), 20, _on_income_pressed)
+	income_button.text = "Upgrade base\n\n+%d scrap per wave\n%d scrap" % [CrossfireMatch.INCOME_UPGRADE, CrossfireMatch.INCOME_UPGRADE_COST]
+
+	# Menu
+	var menu = Rect2(MENU_LEFT + 20.0, BOTTOM_TOP + 20.0, SCREEN_SIZE.x - MENU_LEFT - 40.0, 0.0)
+	opponent_select = OptionButton.new()
+	for choice in [ANY_OPPONENT] + CrossfireAI.STYLES.keys():
+		opponent_select.add_item("Opponent: %s" % choice)
+	opponent_select.position = menu.position
+	opponent_select.size = Vector2(menu.size.x, 60)
+	opponent_select.focus_mode = Control.FOCUS_NONE
+	opponent_select.add_theme_font_size_override("font_size", 20)
+	opponent_select.get_popup().add_theme_font_size_override("font_size", 20)
+	opponent_select.item_selected.connect(_on_opponent_selected)
+	add_child(opponent_select)
+	start_button = _add_button(Rect2(menu.position.x, menu.position.y + 76.0, menu.size.x, 150), 34, _on_start_pressed)
+	_add_button(Rect2(menu.position.x, menu.position.y + 242.0, menu.size.x, 68), 22, _go_to_menu).text = "Main menu"
+	_build_result_panel()
 
 
-func _set_phase(new_phase: Phase) -> void:
-	super(new_phase)
-	var in_setup = phase == Phase.SETUP
+func _build_ship_card(type: String, card: Rect2) -> void:
+	var icon = _create_ship_view(type, "player")
+	icon.position = card.position + Vector2(card.size.x * 0.5, 58.0)
+	icon.scale = Vector2.ONE * 1.1
+	add_child(icon)
+	var title = _add_label(Rect2(card.position.x, card.position.y + 104.0, card.size.x, 30), 22, HORIZONTAL_ALIGNMENT_CENTER)
+	title.text = type
+	var text = _add_label(Rect2(card.position.x, card.position.y + 134.0, card.size.x, 50), 16, HORIZONTAL_ALIGNMENT_CENTER)
+	text.text = SHIP_TEXTS[type]
+	var price = _add_label(Rect2(card.position.x, card.position.y + 188.0, card.size.x, 30), 20, HORIZONTAL_ALIGNMENT_CENTER)
+	price.text = "%d scrap" % CrossfireMatch.SHIP_COST
+	price.add_theme_color_override("font_color", GOLD)
+	ship_cards.append_array([icon, title, text, price])
+
+
+func _add_label(rect: Rect2, font_size: int, alignment := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var label = Label.new()
+	label.position = rect.position
+	label.size = rect.size
+	label.horizontal_alignment = alignment
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", font_size)
+	add_child(label)
+	return label
+
+
+# Buttons take no focus, so that Space only pauses.
+func _add_button(rect: Rect2, font_size: int, action: Callable) -> Button:
+	var button = Button.new()
+	button.position = rect.position
+	button.size = rect.size
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_font_size_override("font_size", font_size)
+	button.pressed.connect(action)
+	add_child(button)
+	return button
+
+
+func _build_result_panel() -> void:
+	result_panel = PanelContainer.new()
+	result_panel.size = Vector2(520, 420)
+	result_panel.position = Vector2(SCREEN_SIZE.x, BOTTOM_TOP) * 0.5 - (result_panel.size * 0.5)
+	var style = StyleBoxFlat.new()
+	style.bg_color = Color(0.05, 0.07, 0.12, 0.95)
+	style.border_color = Color(0.7, 0.85, 1.0, 0.8)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	style.set_content_margin_all(24)
+	result_panel.add_theme_stylebox_override("panel", style)
+	add_child(result_panel)
+
+	var content = VBoxContainer.new()
+	content.add_theme_constant_override("separation", 16)
+	result_panel.add_child(content)
+	result_title = Label.new()
+	result_title.add_theme_font_size_override("font_size", 36)
+	result_label = Label.new()
+	result_label.add_theme_font_size_override("font_size", 20)
+	result_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	for label in [result_title, result_label]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		content.add_child(label)
+	var retry_button = Button.new()
+	retry_button.text = "Play again"
+	retry_button.custom_minimum_size = Vector2(0, 60)
+	retry_button.add_theme_font_size_override("font_size", 24)
+	retry_button.pressed.connect(_on_retry_pressed)
+	content.add_child(retry_button)
+
+
+func _create_ship_view(type: String, side: String) -> ShipView:
+	var view = ShipView.new()
+	view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	view.setup(type, side)
+	return view
+
+
+func _card_rect(index: int) -> Rect2:
+	return Rect2(Vector2(CARD_LEFT + (index * (CARD_SIZE.x + 14.0)), CARD_TOP), CARD_SIZE)
+
+
+func _shop_rect() -> Rect2:
+	return Rect2(SPAWN_WIDTH, BOTTOM_TOP, MENU_LEFT - SPAWN_WIDTH, SCREEN_SIZE.y - BOTTOM_TOP)
+
+
+func _layout_rect(is_player: bool) -> Rect2:
+	var size = Vector2(Placement.ZONE_DEPTH + (ZONE_PADDING * 2.0), CombatSim.FIELD_WIDTH) * LAYOUT_SCALE
+	return Rect2(Vector2(LAYOUT_MARGIN if is_player else SPAWN_WIDTH - LAYOUT_MARGIN - size.x, LAYOUT_TOP), size)
+
+
+func _base_rect(is_player: bool) -> Rect2:
+	# Against the spawn area, which starts ZONE_PADDING in front of the front line.
+	var back = CrossfireMatch.FRONT_DISTANCE - ZONE_PADDING if is_player else ZONE_PADDING
+	var front = back - BASE_DEPTH if is_player else back + BASE_DEPTH
+	var side = (CombatSim.FIELD_WIDTH - BASE_WIDTH) * 0.5
+	var from = battle_view.unit_to_screen(Vector2(side, back))
+	return Rect2(from, battle_view.unit_to_screen(Vector2(side + BASE_WIDTH, front)) - from).abs()
+
+
+# --- Match ---
+
+func _new_match() -> void:
+	game = CrossfireMatch.new()
+	phase = Phase.SETUP
 	paused = false
-	setup_layer.modulate = Color.WHITE if in_setup else Color(1, 1, 1, NEXT_WAVE_OPACITY)
-	interval_button.visible = in_setup
-	fleet_select.visible = in_setup
-	news_label.visible = not in_setup
-	start_button.visible = phase != Phase.RESULT
-	_refresh_setup_state()
+	accumulator = 0.0
+	fog = 1.0
+	base_shots.clear()
+	_cancel_drag()
+	battle_view.clear()
+	result_panel.visible = false
+	opponent_select.disabled = false
+	for i in range(starting_upgrades):
+		game.buy_income(game.player)
+	for ship in starting_ships:
+		game.buy(game.player, ship["type"], ship["place"])
+	_open_shop(Shop.SHIPS)
 
 
-func _refresh_setup_state() -> void:
-	super()
-	interval_button.text = "Wave: %d s" % interval
-	if phase == Phase.COMBAT:
-		start_button.disabled = false
-		start_button.text = "Resume" if paused else "Pause"
-		_refresh_status()
-	else:
-		start_button.text = "Start"
+func _open_shop(tab: Shop) -> void:
+	shop = tab
+	_refresh()
 
 
-func _can_edit() -> bool:
-	return phase != Phase.RESULT
-
-
-func _process(delta: float) -> void:
-	if paused:
-		return
-	super(delta)
-	if phase == Phase.COMBAT:
-		_refresh_status()
-
-
-func _refresh_status() -> void:
-	if game == null:
-		return
-	var change = "Drag a ship from here onto yours to swap it" if _can_take_from_tray() else "Ship already changed for this wave"
-	status_label.text = "Wave %d, next in %d s. %s" % [game.wave, ceili(game.time_to_next_wave()), change]
-
-
-func _on_interval_pressed() -> void:
-	interval = INTERVALS[(INTERVALS.find(interval) + 1) % INTERVALS.size()]
-	_refresh_setup_state()
+func _on_opponent_selected(index: int) -> void:
+	opponent_choice = ([ANY_OPPONENT] + CrossfireAI.STYLES.keys())[index]
 
 
 func _on_start_pressed() -> void:
 	if phase == Phase.COMBAT:
 		paused = not paused
-		_refresh_setup_state()
-		return
-	super()
+	elif phase == Phase.SETUP and not game.player.ships.is_empty():
+		starting_ships = game.player.ships.map(func(ship): return {"type": ship.type, "place": ship.place})
+		starting_upgrades = (game.player.income - CrossfireMatch.START_INCOME) / CrossfireMatch.INCOME_UPGRADE
+		opponent_style = CrossfireAI.STYLES.keys().pick_random() if opponent_choice == ANY_OPPONENT else opponent_choice
+		game.controllers = [CrossfireAI.new(false, CrossfireAI.STYLES[opponent_style], randi())]
+		opponent_select.disabled = true
+		phase = Phase.COMBAT
+	_refresh()
 
 
-# --- Match ---
-
-func _spawn_sim_battle() -> void:
-	game = CrossfireMatch.new(interval, _formation(), enemy_roster)
-	sim = game.sim
-	launched_types.clear()
-	news_label.text = "Next enemy wave: no change"
+func _on_retry_pressed() -> void:
+	_new_match()
 
 
-func _step_combat() -> void:
-	if game.is_launch_due():
-		game.player_formation = _formation()
+func _on_income_pressed() -> void:
+	if phase != Phase.RESULT:
+		game.buy_income(game.player)
+		_refresh()
+
+
+func _go_to_menu() -> void:
+	get_tree().change_scene_to_file("res://Scenes/Menus/start_screen.tscn")
+
+
+func _process(delta: float) -> void:
+	if not paused:
+		if phase == Phase.COMBAT:
+			accumulator += minf(delta, MAX_FRAME_TIME)
+			while accumulator >= CombatSim.FIXED_DT and phase == Phase.COMBAT:
+				accumulator -= CombatSim.FIXED_DT
+				_step_match()
+		battle_view.advance(delta)
+		for shot in base_shots:
+			shot["elapsed"] += delta
+		base_shots = base_shots.filter(func(shot): return shot["elapsed"] < BASE_SHOT_TIME)
+		var is_hidden = phase != Phase.RESULT and not game.is_near_enemy_base(game.player)
+		fog = move_toward(fog, 1.0 if is_hidden else 0.0, delta * FOG_SPEED)
+	_refresh()
+
+
+func _step_match() -> void:
 	game.step()
-	if not game.launched.is_empty():
-		_on_wave_launched()
-	_show_combat_step()
-
+	for ship in game.launched:
+		battle_view.add_ship(ship)
+	battle_view.show_step(game.sim)
 	for hit in game.base_hits:
 		_show_base_hit(hit)
 	if game.result != CrossfireMatch.Result.NONE:
-		_finish_combat()
+		_finish_match()
 
 
-func _on_wave_launched() -> void:
-	for ship in game.launched:
-		_add_display(ship)
-	launched_types.clear()
-	for s in loadout_ships:
-		if _is_committed(s):
-			launched_types[s["id"]] = s["type"]
-
-	enemy_roster = game.enemy_formation
-	_refresh_enemy_preview()
-	if game.enemy_change.is_empty():
-		news_label.text = "Next enemy wave: no change"
-	else:
-		news_label.text = "Next enemy wave: %s becomes %s" % [game.enemy_change["from"], game.enemy_change["to"]]
-	_refresh_setup_state()
-
-
-# The player's next wave. A ship being moved still counts where it was.
-func _formation() -> Array:
-	var formation = []
-	for s in loadout_ships:
-		if _is_committed(s):
-			formation.append({"type": s["type"], "place": s["place"] if s["place"] != null else dragging_from_place})
-	return formation
-
-
-# False only for a ship still being dragged from the tray.
-func _is_committed(s: Dictionary) -> bool:
-	return s["place"] != null or dragging_from_place != null
-
-
+# The ship leaves with a last shot at the base, from wherever it crosses the line.
 func _show_base_hit(hit: CrossfireMatch.BaseHit) -> void:
-	var target = "enemy" if hit.ship.is_player else "player"
-	var forward = -1.0 if hit.ship.is_player else 1.0
-	effects.blast(Vector2(hit.ship.x, hit.ship.y), BASE_BLAST_RADIUS, "player" if hit.ship.is_player else "enemy")
-	# The number floats up from inside the field, so that it stays on screen.
-	effects.show_damage({"side": target, "shown_pos": Vector2(hit.ship.x, hit.ship.y - (forward * 70.0))}, hit.damage, false)
-	queue_redraw()
+	var side = "player" if hit.ship.is_player else "enemy"
+	var from = battle_view.unit_to_screen(Vector2(hit.ship.x, hit.ship.y))
+	var base = _base_rect(not hit.ship.is_player).grow(-15.0)
+	var to = from.clamp(base.position, base.end)
+	base_shots.append({"from": from, "to": to, "side": side, "elapsed": 0.0})
+	var target = battle_view.screen_to_unit(to)
+	battle_view.effects.blast(target, BASE_BLAST_RADIUS, side)
+	battle_view.effects.show_damage({"side": "enemy" if hit.ship.is_player else "player", "shown_pos": target}, hit.damage, false)
 
 
-func _finish_combat() -> void:
-	var title = {
+func _finish_match() -> void:
+	phase = Phase.RESULT
+	_cancel_drag()
+	result_title.text = {
 		CrossfireMatch.Result.PLAYER: "VICTORY",
 		CrossfireMatch.Result.ENEMY: "DEFEAT",
 		CrossfireMatch.Result.DRAW: "DRAW"
 	}[game.result]
-	result_label.text = "%s\n\nYour base: %d HP\nEnemy base: %d HP\nWaves: %d\nTime: %d min %02d s" % [
-		title, _shown_base_hp("player"), _shown_base_hp("enemy"), game.wave, int(game.time()) / 60, int(game.time()) % 60
+	result_label.text = "Opponent: %s\nYour base: %d HP\nEnemy base: %d HP\nEnemy fleet: %s\nWaves: %d, in %d min %02d s" % [
+		opponent_style, _shown_hp(game.player), _shown_hp(game.enemy), _describe(game.enemy.ships),
+		game.wave, int(game.time()) / 60, int(game.time()) % 60
 	]
-	_cancel_drag()
-	selected_ship_id = -1
-	news_label.text = ""
-	_set_phase(Phase.RESULT)
+	result_panel.visible = true
+
+
+# --- Refresh ---
+
+func _refresh() -> void:
+	base_labels["player"].text = "Your base: %d HP" % _shown_hp(game.player)
+	base_labels["enemy"].text = "Enemy base: %d HP" % _shown_hp(game.enemy)
+	if phase == Phase.SETUP:
+		wave_label.text = "Prepare your first wave"
+	else:
+		wave_label.text = "Wave %d, next in %d s%s" % [game.wave, ceili(game.time_to_next_wave()), " (paused)" if paused else ""]
+	layout_labels["player"].text = "Your fleet: %d of %d" % [game.player.ships.size(), CrossfireMatch.MAX_SHIPS]
+	layout_labels["enemy"].text = "Enemy: hidden" if game.wave == 0 else ("Enemy: next wave" if game.player.has_scouted else "Enemy: last wave")
+
+	scrap_label.text = "%d scrap" % game.player.scrap
+	income_label.text = "+%d per wave" % game.player.income
+	hint_label.text = _hint()
+	for tab in shop_tabs:
+		shop_tabs[tab].set_pressed_no_signal(tab == shop)
+	for node in ship_cards:
+		node.visible = shop == Shop.SHIPS
+		node.modulate = Color.WHITE if game.can_buy_ship(game.player) else Color(1, 1, 1, 0.35)
+	income_button.visible = shop == Shop.BASE
+	income_button.disabled = phase == Phase.RESULT or not game.can_buy_income(game.player)
+	start_button.text = "Start" if phase == Phase.SETUP else ("Resume" if paused else "Pause")
+	start_button.disabled = phase == Phase.RESULT or (phase == Phase.SETUP and game.player.ships.is_empty())
+	_refresh_layouts()
+	_refresh_ghost()
+	queue_redraw()
+	overlay.queue_redraw()
+
+
+func _hint() -> String:
+	if not drag.is_empty() and drag["ship"] != null:
+		return "Drop the ship here to sell it for %d scrap." % game.sell_price(drag["ship"])
+	if shop == Shop.BASE:
+		return "A better base earns more scrap with every wave."
+	return "Drag a ship onto your fleet layout to buy it. Drag one of your ships back here to sell it."
+
+
+func _describe(ships: Array) -> String:
+	var parts = []
+	for type in PrototypeShipData.SHIP_TYPE_ORDER:
+		var count = ships.filter(func(ship): return ship.type == type).size()
+		if count > 0:
+			parts.append("%d %s" % [count, type])
+	return "no ships" if parts.is_empty() else ", ".join(parts)
 
 
 # Rounded up, so that a base never shows 0 HP while it stands.
-func _shown_base_hp(side: String) -> int:
-	if game == null or phase == Phase.SETUP:
-		return int(CrossfireMatch.BASE_HP)
-	return ceili(maxf(game.player_base_hp if side == "player" else game.enemy_base_hp, 0.0))
+func _shown_hp(side: CrossfireMatch.Fleet) -> int:
+	return ceili(maxf(side.base_hp, 0.0))
 
 
-# --- Changing the formation ---
+# The player's next wave, and what the player knows of the enemy fleet.
+func _refresh_layouts() -> void:
+	var shown = {}
+	for ship in game.player.ships:
+		shown[ship] = true
+	for ship in game.known_ships(game.player):
+		shown[ship] = false
+	for ship in layout_views.keys():
+		if not shown.has(ship):
+			layout_views[ship].queue_free()
+			layout_views.erase(ship)
+	for ship in shown:
+		var is_player = shown[ship]
+		var side = "player" if is_player else "enemy"
+		if not layout_views.has(ship):
+			layout_views[ship] = _create_ship_view(ship.type, side)
+			layout_layers[side].add_child(layout_views[ship])
+		var view = layout_views[ship]
+		view.position = _place_to_layout(is_player, ship.place)
+		view.modulate = Color(1, 1, 1, 1.0 if is_player or game.player.has_scouted else UNSCOUTED_OPACITY)
+		view.visible = drag.is_empty() or drag["ship"] != ship
 
-# In setup, everything is free. During a match, one ship can change type before each wave.
-func _can_take_from_tray() -> bool:
-	return phase == Phase.SETUP or _changed_ids().size() < CHANGES_PER_WAVE
+
+# The dragged ship, at full size in the spawn area.
+func _refresh_ghost() -> void:
+	var shown = _shown_ship()
+	if ghost and (shown.is_empty() or shown["type"] != ghost_type):
+		ghost.queue_free()
+		ghost = null
+	if shown.is_empty():
+		return
+	if ghost == null:
+		ghost_type = shown["type"]
+		ghost = _create_ship_view(ghost_type, "player")
+		ghost.set_selected(true)
+		ghost.modulate = Color(1, 1, 1, 0.6)
+		ghost_layer.add_child(ghost)
+	ghost.position = battle_view.to_px(_place_to_unit(shown["place"]))
 
 
-func _changed_ids() -> Array:
-	return loadout_ships.filter(func(s): return _is_committed(s) and launched_types.get(s["id"], "") != s["type"]).map(func(s): return s["id"])
+# {"type", "place", "is_valid"} for the dragged ship, or empty.
+func _shown_ship() -> Dictionary:
+	if not drag.is_empty():
+		var place = _dragged_place()
+		return {} if place == null else {"type": drag["type"], "place": place, "is_valid": _is_valid(place)}
+	return {}
 
 
-# The ship that a ship dragged from the tray would replace, or null.
-func _swap_target():
-	if dragging_ship_id == -1 or dragging_from_place != null:
-		return null
-	return _ship_at(_loadout_ship(dragging_ship_id)["node"].global_position)
+# --- Dragging ---
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE:
+			_go_to_menu()
+		elif event.keycode == KEY_SPACE and phase == Phase.COMBAT:
+			_on_start_pressed()
+	elif phase == Phase.RESULT:
+		return
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_begin_drag(event.position)
+		else:
+			_finish_drag(event.position)
+	elif event is InputEventMouseMotion:
+		_move_drag(event.position)
 
 
-func _dragged_place():
-	var target = _swap_target()
-	return target["place"] if target != null else super()
+func _begin_drag(point: Vector2) -> void:
+	if not drag.is_empty() or point.y < BOTTOM_TOP:
+		return
+	var ship = _ship_at(point)
+	if ship != null:
+		drag = {"type": ship.type, "ship": ship, "offset": _layout_to_screen(true, ship.place) - point}
+	elif shop == Shop.SHIPS and game.can_buy_ship(game.player):
+		for i in range(PrototypeShipData.SHIP_TYPE_ORDER.size()):
+			if _card_rect(i).has_point(point):
+				drag = {"type": PrototypeShipData.SHIP_TYPE_ORDER[i], "ship": null, "offset": Vector2.ZERO}
+	if not drag.is_empty():
+		drag_view = _create_ship_view(drag["type"], "player")
+		layout_layers["player"].add_child(drag_view)
+		_move_drag(point)
 
 
-func _is_valid_place(place) -> bool:
-	if _swap_target() != null:
-		return true
-	if loadout_ships.size() > MAX_PLAYER_SHIPS:
-		return false # The fleet is full: a new ship can only replace another.
-	return super(place)
+func _move_drag(point: Vector2) -> void:
+	if drag.is_empty():
+		return
+	drag["at"] = point + drag["offset"]
+	drag_view.position = _screen_to_place(drag["at"]) * BattleView.ART_SCALE
+	drag_view.modulate = Color.WHITE if _is_valid(_dragged_place()) or _is_over_shop() else Color(1.0, 0.35, 0.35, 0.8)
+	_refresh()
 
 
 func _finish_drag(point: Vector2) -> void:
-	if dragging_ship_id == -1:
+	if drag.is_empty():
 		return
-	_move_dragged_ship(point)
-	var target = _swap_target()
-	if target != null:
-		# The new ship takes the place and the identity of the old one.
-		var s = _loadout_ship(dragging_ship_id)
-		var id = target["id"]
-		_place_ship(dragging_ship_id, target["place"])
-		_remove_ship_from_setup(id)
-		s["id"] = id
-		selected_ship_id = id
-		dragging_ship_id = -1
-		_refresh_setup_state()
-	elif phase == Phase.COMBAT and dragging_from_place != null and not _is_valid_place(_dragged_place()):
-		_cancel_drag() # Ships cannot be removed during a match.
-	else:
-		super(point)
+	_move_drag(point)
+	var place = _dragged_place()
+	var ship = drag["ship"]
+	if _is_valid(place):
+		if ship == null:
+			game.buy(game.player, drag["type"], place)
+		else:
+			game.move(game.player, ship, place)
+	elif ship != null and _is_over_shop():
+		game.sell(game.player, ship)
+	_cancel_drag()
+	_refresh()
 
 
-# Puts a moved ship back, or drops a ship taken from the tray.
 func _cancel_drag() -> void:
-	if dragging_ship_id == -1:
-		return
-	if dragging_from_place != null:
-		_place_ship(dragging_ship_id, dragging_from_place)
-	else:
-		_remove_ship_from_setup(dragging_ship_id)
-		selected_ship_id = -1
-	dragging_ship_id = -1
-	_refresh_setup_state()
+	drag = {}
+	if drag_view:
+		drag_view.queue_free()
+		drag_view = null
+
+
+# Where the dragged ship would land, or null outside the player's layout.
+func _dragged_place():
+	return Placement.snap(_screen_to_place(drag["at"])) if _layout_rect(true).has_point(drag["at"]) else null
+
+
+func _is_valid(place) -> bool:
+	return place != null and game.can_place(game.player, place, drag["ship"])
+
+
+func _is_over_shop() -> bool:
+	return drag["ship"] != null and _shop_rect().has_point(drag["at"])
+
+
+# The closest ship of the player's layout within reach, or null.
+func _ship_at(point: Vector2):
+	var best = null
+	var best_distance = PICK_DISTANCE * LAYOUT_SCALE
+	for ship in game.player.ships:
+		var distance = _layout_to_screen(true, ship.place).distance_to(point)
+		if distance <= best_distance:
+			best = ship
+			best_distance = distance
+	return best
 
 
 # --- Drawing ---
 
 func _draw() -> void:
-	super()
+	# Combat area
+	draw_rect(Rect2(0, 0, SPAWN_WIDTH, BOTTOM_TOP), Color(0.07, 0.2, 0.12, 0.35), true)
+	draw_line(Vector2(SPAWN_WIDTH, 0), Vector2(SPAWN_WIDTH, BOTTOM_TOP), Color(0.5, 1.0, 0.6, 0.5), 2.0)
+	_draw_base("player", game.player)
+	_draw_base("enemy", game.enemy)
+	_draw_attack_range()
+
+	# Bottom panels
+	draw_rect(Rect2(0, BOTTOM_TOP, SPAWN_WIDTH, SCREEN_SIZE.y - BOTTOM_TOP), FLEET_COLOR, true)
+	draw_rect(_shop_rect(), SHOP_COLOR, true)
+	draw_rect(Rect2(MENU_LEFT, BOTTOM_TOP, SCREEN_SIZE.x - MENU_LEFT, SCREEN_SIZE.y - BOTTOM_TOP), MENU_COLOR, true)
+	draw_line(Vector2(0, BOTTOM_TOP), Vector2(SCREEN_SIZE.x, BOTTOM_TOP), Color(0.7, 0.85, 1.0, 0.5), 2.0)
 	for side in ["player", "enemy"]:
-		_draw_base(side)
-	if phase == Phase.COMBAT and not game.enemy_change.is_empty():
-		var place = enemy_roster[game.enemy_change["index"]]["place"]
-		draw_arc(_place_to_screen("enemy", place), 40.0, 0.0, TAU, 32, Color(1.0, 0.6, 0.2), 3.0)
+		var layout = _layout_rect(side == "player")
+		draw_rect(layout, Color(0.02, 0.05, 0.05, 0.85), true)
+		draw_rect(layout, Color(BASE_COLORS[side], 0.7), false, 2.0)
+	if game.wave == 0:
+		var hidden = _layout_rect(false)
+		draw_string(ThemeDB.fallback_font, Vector2(hidden.position.x, hidden.get_center().y + 24.0), "?", HORIZONTAL_ALIGNMENT_CENTER, hidden.size.x, 70, Color(1, 1, 1, 0.3))
+	if shop == Shop.SHIPS:
+		for i in range(PrototypeShipData.SHIP_TYPE_ORDER.size()):
+			draw_rect(_card_rect(i), Color(0.08, 0.22, 0.16, 0.7), true)
+			draw_rect(_card_rect(i), Color(0.7, 1.0, 0.82, 0.55), false, 2.0)
+	if not drag.is_empty() and drag["ship"] != null:
+		draw_rect(_shop_rect().grow(-3.0), Color(GOLD, 0.2 if _is_over_shop() else 0.05), true)
+		draw_rect(_shop_rect().grow(-3.0), Color(GOLD, 0.9), false, 3.0)
+	_draw_swept_enemies()
 
 
-# The base is its own HP bar, along the back edge of the zone.
-func _draw_base(side: String) -> void:
-	var zone = _zone_rect(side)
-	var top = zone.position.y if side == "enemy" else zone.end.y - BASE_BAR_HEIGHT
-	var bar = Rect2(zone.position.x, top, zone.size.x, BASE_BAR_HEIGHT)
-	var hp = _shown_base_hp(side)
-	var color: Color = BASE_COLORS[side]
-	draw_rect(bar, Color(0.03, 0.03, 0.05, 0.9), true)
-	draw_rect(Rect2(bar.position, Vector2(bar.size.x * hp / CrossfireMatch.BASE_HP, bar.size.y)), color.darkened(0.35), true)
-	draw_rect(bar, color, false, 2.0)
-	var text = "%s: %d HP" % ["Your base" if side == "player" else "Enemy base", hp]
-	draw_string(ThemeDB.fallback_font, Vector2(bar.position.x, bar.end.y - 4.0), text, HORIZONTAL_ALIGNMENT_CENTER, bar.size.x, 14)
+# The base fills up with its HP.
+func _draw_base(side: String, fleet: CrossfireMatch.Fleet) -> void:
+	var base = _base_rect(fleet.is_player)
+	var filled = base.size.y * maxf(fleet.base_hp, 0.0) / CrossfireMatch.BASE_HP
+	draw_rect(base, Color(0.03, 0.03, 0.05, 0.9), true)
+	draw_rect(Rect2(base.position.x, base.end.y - filled, base.size.x, filled), BASE_COLORS[side].darkened(0.5), true)
+	draw_rect(base, BASE_COLORS[side], false, 3.0)
+	draw_string(ThemeDB.fallback_font, Vector2(base.position.x, base.get_center().y + 10.0), str(_shown_hp(fleet)), HORIZONTAL_ALIGNMENT_CENTER, base.size.x, 28)
+
+
+# For the dragged ship: the area each weapon covers when it spawns.
+func _draw_attack_range() -> void:
+	var shown = _shown_ship()
+	if shown.is_empty():
+		return
+	var color = Color(0.45, 0.85, 1.0) if shown["is_valid"] else Color(1.0, 0.3, 0.3)
+	var at = _place_to_unit(shown["place"])
+	var field = PackedVector2Array([Vector2.ZERO, Vector2(SCREEN_SIZE.x, 0), Vector2(SCREEN_SIZE.x, BOTTOM_TOP), Vector2(0, BOTTOM_TOP)])
+	for weapon in PrototypeShipData.SHIP_STATS[shown["type"]]["weapons"]:
+		var opacity = 0.4 if weapon.get("minor", false) else 1.0
+		for outline in WeaponShape.outlines(weapon["shape"]):
+			var points = PackedVector2Array()
+			for point in outline:
+				points.append(battle_view.unit_to_screen(at + point))
+			for piece in Geometry2D.intersect_polygons(points, field):
+				draw_colored_polygon(piece, Color(color, 0.14 * opacity))
+				piece.append(piece[0])
+				draw_polyline(piece, Color(color, 0.5 * opacity), 1.5, true)
+
+
+# In the layouts: where the ship lands, and the known enemies it will sweep past.
+func _draw_swept_enemies() -> void:
+	var shown = _shown_ship()
+	if shown.is_empty():
+		return
+	var color = Color(0.45, 0.85, 1.0) if shown["is_valid"] else Color(1.0, 0.3, 0.3)
+	var radius = Placement.MIN_SPACING * 0.5 * LAYOUT_SCALE
+	draw_arc(_layout_to_screen(true, shown["place"]), radius, 0.0, TAU, 32, Color(color, 0.9), 2.0)
+	var weapons = PrototypeShipData.SHIP_STATS[shown["type"]]["weapons"]
+	for ship in game.known_ships(game.player):
+		if weapons.any(func(w): return WeaponShape.covers(w["shape"], absf(ship.place.x - shown["place"].x))):
+			draw_arc(_layout_to_screen(false, ship.place), radius, 0.0, TAU, 32, Color(GOLD, 0.9), 2.0)
+
+
+# Above the ships: shots at the bases, then the fog that hides the enemy base and its spawning ships.
+func _draw_overlay() -> void:
+	for shot in base_shots:
+		var fade = 1.0 - (shot["elapsed"] / BASE_SHOT_TIME)
+		var color: Color = PrototypeShipData.SHOT_COLORS[shot["side"]]
+		overlay.draw_line(shot["from"], shot["to"], Color(color, 0.35 * fade), 12.0)
+		overlay.draw_line(shot["from"], shot["to"], Color(1, 1, 1, fade), 4.0)
+	if fog > 0.0:
+		var left = SCREEN_SIZE.x - FOG_WIDTH
+		var clear = Color(0.06, 0.07, 0.11, 0.0)
+		var thick = Color(0.06, 0.07, 0.11, fog)
+		overlay.draw_polygon(
+			PackedVector2Array([Vector2(left, 0), Vector2(left + FOG_FADE, 0), Vector2(left + FOG_FADE, BOTTOM_TOP), Vector2(left, BOTTOM_TOP)]),
+			PackedColorArray([clear, thick, thick, clear])
+		)
+		overlay.draw_rect(Rect2(left + FOG_FADE, 0, FOG_WIDTH - FOG_FADE, BOTTOM_TOP), thick, true)

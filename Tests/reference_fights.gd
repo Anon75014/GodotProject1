@@ -3,19 +3,19 @@ extends SceneTree
 #   godot --headless --path . --script res://Tests/reference_fights.gd
 # The exit code is 0 when everything passes, 1 otherwise.
 #
-# Ships are written as in PROTOTYPE.md: type, column, row (B31 = Bulwark, column 3, row 1).
-# When stats are changed on purpose, update the expected results here and in PROTOTYPE.md.
+# Ships are written as in docs/BALANCE.md: type, column, row (B31 = Bulwark, column 3, row 1).
+# When stats are changed on purpose, update the expected results here and in docs/BALANCE.md.
 
 const CombatSim = preload("res://Scenes/Battle/combat_sim.gd")
 const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd")
 const Placement = preload("res://Scenes/Battle/placement.gd")
 
 const TYPES := {"R": "Railgun", "T": "Torpedo", "B": "Bulwark"}
-# Expected HP is rounded in PROTOTYPE.md.
+# Expected HP is rounded in docs/BALANCE.md.
 const HP_TOLERANCE := 1.0
 
 # Player, enemy, expected HP of each player ship, expected HP of each enemy ship.
-# These are the "Weapon shapes" results of PROTOTYPE.md.
+# These are the reference fights of docs/BALANCE.md.
 const REFERENCE_FIGHTS := [
 	["R31", "T31", [80], [0]],
 	["T31", "B31", [45], [0]],

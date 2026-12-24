@@ -8,8 +8,8 @@ script = ExtResource("1_v5h46")
 
 [node name="TextureRect" type="TextureRect" parent="."]
 z_index = -1
-offset_right = 540.0
-offset_bottom = 1200.0
+offset_right = 1920.0
+offset_bottom = 1080.0
 texture = ExtResource("3_krc31")
 expand_mode = 1
 stretch_mode = 6

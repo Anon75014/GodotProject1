@@ -38,17 +38,12 @@ flip_h = true
 flip_v = true
 
 [node name="Label" type="Label" parent="."]
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -246.0
-offset_top = 64.0
-offset_right = 246.0
-offset_bottom = 147.0
+anchors_preset = 10
+anchor_right = 1.0
+offset_top = 90.0
+offset_bottom = 230.0
 grow_horizontal = 2
-size_flags_horizontal = 4
-size_flags_vertical = 0
-theme_override_font_sizes/font_size = 60
+theme_override_font_sizes/font_size = 110
 text = "PONYO IN SPACE"
 horizontal_alignment = 1
 
@@ -57,7 +52,8 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -203.0
+offset_top = -360.0
+offset_bottom = -60.0
 grow_horizontal = 2
 grow_vertical = 0
 size_flags_horizontal = 3
@@ -84,7 +80,7 @@ focus_neighbor_right = NodePath("../../SimHBoxContainer/SimButton")
 focus_neighbor_bottom = NodePath("../../SimHBoxContainer/SimButton")
 focus_next = NodePath("../../SimHBoxContainer/SimButton")
 focus_previous = NodePath("../../MapHBoxContainer/MapButton")
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 40
 text = "NEW GAME"
 
 [node name="SimHBoxContainer" type="HBoxContainer" parent="BoxContainer/VBoxContainer"]
@@ -104,7 +100,7 @@ focus_neighbor_right = NodePath("../../DevHBoxContainer/DevMapButton")
 focus_neighbor_bottom = NodePath("../../DevHBoxContainer/DevMapButton")
 focus_next = NodePath("../../DevHBoxContainer/DevMapButton")
 focus_previous = NodePath("../../BaseHBoxContainer/BasePlayButton")
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 40
 text = "SIMULATION"
 
 [node name="DevHBoxContainer" type="HBoxContainer" parent="BoxContainer/VBoxContainer"]
@@ -124,7 +120,7 @@ focus_neighbor_right = NodePath("../../MapHBoxContainer/MapButton")
 focus_neighbor_bottom = NodePath("../../MapHBoxContainer/MapButton")
 focus_next = NodePath("../../MapHBoxContainer/MapButton")
 focus_previous = NodePath("../../SimHBoxContainer/SimButton")
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 40
 text = "DEV MAP"
 
 [node name="MapHBoxContainer" type="HBoxContainer" parent="BoxContainer/VBoxContainer"]
@@ -144,7 +140,7 @@ focus_neighbor_right = NodePath("../../BaseHBoxContainer/BasePlayButton")
 focus_neighbor_bottom = NodePath("../../BaseHBoxContainer/BasePlayButton")
 focus_next = NodePath("../../BaseHBoxContainer/BasePlayButton")
 focus_previous = NodePath("../../DevHBoxContainer/DevMapButton")
-theme_override_font_sizes/font_size = 30
+theme_override_font_sizes/font_size = 40
 text = "NEW MAP"
 
 [connection signal="pressed" from="BoxContainer/VBoxContainer/BaseHBoxContainer/BasePlayButton" to="." method="_on_play_button_pressed"]

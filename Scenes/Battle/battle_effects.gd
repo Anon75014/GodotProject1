@@ -153,7 +153,8 @@ func _draw_number(number: Dictionary) -> void:
 	var slot: int = number["slot"]
 	var side_step = ceilf(slot / 2.0) * (1.0 if slot % 2 == 1 else -1.0) * 38.0
 	var rise = NUMBER_RISE * (1.0 - pow(1.0 - t, 2.0))
-	var at = _screen_pos(number["ship"]) + Vector2(side_step - 60.0, -14.0 - rise)
+	var at = Vector2(side_step - 60.0, -14.0 - rise) # From the ship. Always upright.
+	draw_set_transform(_screen_pos(number["ship"]), -global_rotation)
 	var alpha = clampf((1.0 - t) * 2.5, 0.0, 1.0)
 	var color = Color(1.0, 0.55, 0.5, alpha) if number["ship"]["side"] == "player" else Color(1, 1, 1, alpha)
 	if number["on_shield"]:
@@ -162,6 +163,7 @@ func _draw_number(number: Dictionary) -> void:
 	var font = ThemeDB.fallback_font
 	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, 120.0, font_size, 6, Color(0, 0, 0, alpha * 0.9))
 	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, 120.0, font_size, color)
+	draw_set_transform(Vector2.ZERO)
 
 
 func _draw_blast(item: Dictionary) -> void:

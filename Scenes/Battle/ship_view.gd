@@ -88,6 +88,7 @@ func _draw() -> void:
 		draw_arc(Vector2.ZERO, arc_radius, left, left + (sweep * hp_ratio), 24, color, HP_ARC_WIDTH, true)
 	if is_selected:
 		var font = ThemeDB.fallback_font
+		draw_set_transform(Vector2.ZERO, -global_rotation) # Always upright.
 		var at = Vector2(-75.0, -arc_radius - 2.0) # In front of the ship, clear of the tray.
 		var text = "%d HP" % roundi(max_hp * hp_ratio)
 		if max_shield > 0.0:

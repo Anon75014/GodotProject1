@@ -1,14 +1,16 @@
 extends Node2D
+# The Combat Test screen, in landscape: the player's fleet flies from left to right.
 
 const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd")
 const CombatSim = preload("res://Scenes/Battle/combat_sim.gd")
 const Placement = preload("res://Scenes/Battle/placement.gd")
 const WeaponShape = preload("res://Scenes/Battle/weapon_shape.gd")
 const ShipView = preload("res://Scenes/Battle/ship_view.gd")
-const BattleEffects = preload("res://Scenes/Battle/battle_effects.gd")
+const BattleView = preload("res://Scenes/Battle/battle_view.gd")
 
 const MAX_PLAYER_SHIPS := 4
 
+const ENEMY_ZONE_DEPTH := 110.0
 # Space drawn around the zones so that ships on their edge fit inside.
 const ZONE_PADDING := 55.0
 # How far from a ship's center a touch still picks it up.
@@ -16,9 +18,9 @@ const PICK_DISTANCE := 60.0
 # Time between the moment no more shots are possible and the result screen.
 const END_DELAY := 1.0
 
-const TOP_BAR_HEIGHT := 50.0
-const TRAY_HEIGHT := 170.0
-const UI_MARGIN := 10.0
+const TOP_BAR_HEIGHT := 60.0
+const TRAY_HEIGHT := 200.0
+const UI_MARGIN := 16.0
 
 const BACKGROUND_TEXTURES := [
 	"res://Assets/Background/Starfield_background.png",
@@ -41,7 +43,6 @@ const BACKGROUND_BRIGHTNESS := {"res://Assets/Background/dark-nebula_nz.png": 0.
 enum Phase { SETUP, COMBAT, RESULT }
 
 var phase: Phase = Phase.SETUP
-var enemy_zone_depth := 110.0
 var accumulator := 0.0
 var end_timer := 0.0
 
@@ -49,7 +50,6 @@ var battle_rect: Rect2
 var top_bar_rect: Rect2
 var tray_rect: Rect2
 var unit_to_px := 1.0
-var unit_origin_px := Vector2.ZERO
 
 var selected_fleet_name: String = PrototypeShipData.FLEET_ORDER[0]
 var enemy_roster: Array = []
@@ -65,12 +65,10 @@ var dragging_from_place = null # Where the dragged ship came from, or null if it
 var selected_ship_id := -1 # Its attack range is shown.
 
 var sim: CombatSim
-var displays: Array = [] # What is shown for each ship. The index is the ship id.
 
 var setup_layer: Node2D
 var tray_layer: Node2D
-var combat_layer: Node2D
-var effects: BattleEffects
+var battle_view: BattleView
 
 var ui_layer: CanvasLayer
 var tray_labels: Control
@@ -113,27 +111,18 @@ func _build_layout() -> void:
 	tray_rect = Rect2(screen.position.x, screen.end.y - TRAY_HEIGHT, screen.size.x, TRAY_HEIGHT)
 	battle_rect = Rect2(screen.position.x, top_bar_rect.end.y, screen.size.x, tray_rect.position.y - top_bar_rect.end.y)
 
-	var field_height = CombatSim.FRONT_DISTANCE + enemy_zone_depth + Placement.ZONE_DEPTH + (ZONE_PADDING * 2.0)
-	unit_to_px = minf(
-		(battle_rect.size.x - (UI_MARGIN * 2.0)) / CombatSim.FIELD_WIDTH,
-		battle_rect.size.y / field_height
-	)
-
-	# Unit (0, 0) is the left end of the enemy front line.
-	var field_top_left = battle_rect.get_center() - (Vector2(CombatSim.FIELD_WIDTH, field_height) * unit_to_px * 0.5)
-	unit_origin_px = field_top_left + (Vector2(0.0, enemy_zone_depth + ZONE_PADDING) * unit_to_px)
+	var field_length = CombatSim.FRONT_DISTANCE + ENEMY_ZONE_DEPTH + Placement.ZONE_DEPTH + (ZONE_PADDING * 2.0)
+	unit_to_px = minf(battle_rect.size.x / field_length, (battle_rect.size.y - (UI_MARGIN * 2.0)) / CombatSim.FIELD_WIDTH)
+	var field_top_left = battle_rect.get_center() - (Vector2(field_length, CombatSim.FIELD_WIDTH) * unit_to_px * 0.5)
+	battle_view = BattleView.new()
+	battle_view.place_landscape(field_top_left + (Vector2(field_length - ENEMY_ZONE_DEPTH - ZONE_PADDING, 0.0) * unit_to_px), unit_to_px)
 
 
 func _create_layers() -> void:
 	tray_layer = _create_layer("TrayLayer")
 	setup_layer = _create_layer("SetupLayer")
-	combat_layer = _create_layer("CombatLayer")
-	effects = BattleEffects.new()
-	effects.name = "Effects"
-	effects.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	effects.unit_to_screen = _unit_to_screen
-	effects.shot_landed.connect(_on_shot_landed)
-	add_child(effects)
+	setup_layer.transform = battle_view.transform
+	add_child(battle_view)
 
 
 func _create_layer(layer_name: String) -> Node2D:
@@ -150,7 +139,7 @@ func _build_ui() -> void:
 
 	fleet_select = OptionButton.new()
 	fleet_select.position = top_bar_rect.position + Vector2(UI_MARGIN, 3.0)
-	fleet_select.size = Vector2(400.0, TOP_BAR_HEIGHT - 6.0)
+	fleet_select.size = Vector2(560.0, TOP_BAR_HEIGHT - 6.0)
 	for fleet_name in PrototypeShipData.FLEET_ORDER:
 		fleet_select.add_item("Enemy: %s" % fleet_name)
 	fleet_select.get_popup().add_theme_font_size_override("font_size", 20)
@@ -160,13 +149,15 @@ func _build_ui() -> void:
 
 	var menu_button = Button.new()
 	menu_button.text = "Menu"
-	menu_button.size = Vector2(100.0, TOP_BAR_HEIGHT - 6.0)
-	menu_button.position = Vector2(top_bar_rect.end.x - UI_MARGIN - 100.0, top_bar_rect.position.y + 3.0)
+	menu_button.add_theme_font_size_override("font_size", 20)
+	menu_button.size = Vector2(140.0, TOP_BAR_HEIGHT - 6.0)
+	menu_button.position = Vector2(top_bar_rect.end.x - UI_MARGIN - 140.0, top_bar_rect.position.y + 3.0)
 	menu_button.pressed.connect(_go_to_menu)
 	ui_layer.add_child(menu_button)
 
 	status_label = Label.new()
 	status_label.position = tray_rect.position + Vector2(UI_MARGIN, 6.0)
+	status_label.add_theme_font_size_override("font_size", 20)
 	ui_layer.add_child(status_label)
 
 	tray_labels = Control.new()
@@ -177,7 +168,7 @@ func _build_ui() -> void:
 		var slot = _tray_slot_rect(i)
 
 		var icon = _create_setup_ship_node(ship_type, "player")
-		icon.position = slot.get_center() - Vector2(0.0, 12.0)
+		icon.position = slot.get_center() - Vector2(0.0, 14.0)
 		tray_layer.add_child(icon)
 
 		var name_label = Label.new()
@@ -191,8 +182,8 @@ func _build_ui() -> void:
 	start_button = Button.new()
 	start_button.text = "Start"
 	start_button.add_theme_font_size_override("font_size", 24)
-	start_button.size = Vector2(150.0, slot.size.y)
-	start_button.position = Vector2(tray_rect.end.x - UI_MARGIN - 150.0, slot.position.y)
+	start_button.size = Vector2(240.0, slot.size.y)
+	start_button.position = Vector2(tray_rect.end.x - UI_MARGIN - 240.0, slot.position.y)
 	start_button.pressed.connect(_on_start_pressed)
 	ui_layer.add_child(start_button)
 
@@ -236,17 +227,12 @@ func _build_result_panel() -> void:
 	content.add_child(retry_button)
 
 
-# When ships can be dragged.
-func _can_edit() -> bool:
-	return phase == Phase.SETUP
-
-
 func _set_phase(new_phase: Phase) -> void:
 	phase = new_phase
 	var in_setup = phase == Phase.SETUP
-	setup_layer.visible = _can_edit()
-	tray_layer.visible = _can_edit()
-	tray_labels.visible = _can_edit()
+	setup_layer.visible = in_setup
+	tray_layer.visible = in_setup
+	tray_labels.visible = in_setup
 	start_button.visible = in_setup
 	fleet_select.disabled = not in_setup
 	result_panel.visible = phase == Phase.RESULT
@@ -267,14 +253,13 @@ func _process(delta: float) -> void:
 				break
 			accumulator -= CombatSim.FIXED_DT
 
-	_update_displays(delta)
-	effects.advance(delta)
+	battle_view.advance(delta)
 
 
 func _draw() -> void:
 	_draw_panels()
 	_draw_zones()
-	if _can_edit():
+	if phase == Phase.SETUP:
 		_draw_tray_slots()
 		_draw_attack_range()
 
@@ -284,7 +269,7 @@ func _input(event: InputEvent) -> void:
 		_go_to_menu()
 		return
 
-	if not _can_edit():
+	if phase != Phase.SETUP:
 		return
 
 	# Touch arrives here as mouse events (Godot's "emulate mouse from touch", on by default).
@@ -342,9 +327,7 @@ func _on_start_pressed() -> void:
 	accumulator = 0.0
 	end_timer = 0.0
 	_set_phase(Phase.COMBAT)
-	_clear_children(combat_layer)
-	effects.clear()
-	displays.clear()
+	battle_view.clear()
 	_spawn_sim_battle()
 
 
@@ -352,9 +335,7 @@ func _on_retry_pressed() -> void:
 	if last_setup_snapshot.is_empty():
 		return
 	_restore_setup_snapshot(last_setup_snapshot)
-	displays.clear()
-	_clear_children(combat_layer)
-	effects.clear()
+	battle_view.clear()
 	_set_phase(Phase.SETUP)
 
 
@@ -367,8 +348,8 @@ func _refresh_setup_state() -> void:
 	if phase == Phase.SETUP:
 		status_label.text = "Drag ships into your zone (%d/%d)" % [_placed_positions().size(), MAX_PLAYER_SHIPS]
 
-	# Dim the tray when no ship can be taken from it.
-	var tray_tint = Color.WHITE if _can_take_from_tray() else Color(1, 1, 1, 0.35)
+	# Dim the tray once the fleet is full.
+	var tray_tint = Color.WHITE if loadout_ships.size() < MAX_PLAYER_SHIPS else Color(1, 1, 1, 0.35)
 	tray_layer.modulate = tray_tint
 	tray_labels.modulate = tray_tint
 
@@ -414,8 +395,8 @@ func _refresh_enemy_preview() -> void:
 	for e in enemy_roster:
 		var node = _create_setup_ship_node(e["type"], "enemy")
 		node.add_to_group("enemy_preview")
-		node.global_position = _place_to_screen("enemy", e["place"])
 		setup_layer.add_child(node)
+		node.global_position = _place_to_screen("enemy", e["place"])
 
 
 func _create_setup_ship_node(ship_type: String, side: String) -> Node2D:
@@ -425,7 +406,7 @@ func _create_setup_ship_node(ship_type: String, side: String) -> Node2D:
 
 
 func _tray_slot_rect(index: int) -> Rect2:
-	return Rect2(tray_rect.position + Vector2(UI_MARGIN + (index * 120.0), 36.0), Vector2(112.0, 124.0))
+	return Rect2(tray_rect.position + Vector2(UI_MARGIN + (index * 172.0), 42.0), Vector2(160.0, 146.0))
 
 
 func _try_begin_drag(point: Vector2) -> void:
@@ -449,7 +430,7 @@ func _try_begin_drag(point: Vector2) -> void:
 	_refresh_setup_state()
 
 	# Take a new ship from the tray.
-	if not _can_take_from_tray():
+	if loadout_ships.size() >= MAX_PLAYER_SHIPS:
 		return
 	for i in range(PrototypeShipData.SHIP_TYPE_ORDER.size()):
 		if _tray_slot_rect(i).has_point(point):
@@ -460,10 +441,6 @@ func _try_begin_drag(point: Vector2) -> void:
 			_move_dragged_ship(point)
 			_refresh_setup_state()
 			return
-
-
-func _can_take_from_tray() -> bool:
-	return loadout_ships.size() < MAX_PLAYER_SHIPS
 
 
 func _move_dragged_ship(point: Vector2) -> void:
@@ -501,7 +478,7 @@ func _dragged_place():
 	var at: Vector2 = _loadout_ship(dragging_ship_id)["node"].global_position
 	if not _zone_rect("player").has_point(at):
 		return null
-	var unit_pos = (at - unit_origin_px) / unit_to_px
+	var unit_pos = battle_view.screen_to_unit(at)
 	return Placement.snap(Vector2(unit_pos.x, unit_pos.y - CombatSim.FRONT_DISTANCE))
 
 
@@ -545,60 +522,20 @@ func _loadout_index_by_id(ship_id: int) -> int:
 func _spawn_sim_battle() -> void:
 	sim = CombatSim.new()
 	for s in loadout_ships:
-		_add_combat_ship("player", s["type"], s["place"])
+		battle_view.add_ship(sim.add_ship(true, s["type"], s["place"]))
 	for e in enemy_roster:
-		_add_combat_ship("enemy", e["type"], e["place"])
-
-
-func _add_combat_ship(side: String, ship_type: String, place: Vector2) -> void:
-	_add_display(sim.add_ship(side == "player", ship_type, place))
-
-
-func _add_display(ship: CombatSim.Ship) -> void:
-	var side = "player" if ship.is_player else "enemy"
-	var view = ShipView.new()
-	view.setup(ship.type, side)
-	combat_layer.add_child(view)
-
-	# shown_pos, shown_hp and shown_shield lag behind the simulation until shots visibly land.
-	displays.append({
-		"ship": ship,
-		"type": ship.type,
-		"side": side,
-		"node": view,
-		"shown_pos": Vector2(ship.x, ship.y),
-		"shown_hp": ship.hp,
-		"shown_shield": ship.shield,
-		"exploded": false
-	})
+		battle_view.add_ship(sim.add_ship(false, e["type"], e["place"]))
 
 
 func _step_combat() -> void:
 	sim.step()
-	_show_combat_step()
+	battle_view.show_step(sim)
 
 	# Survivors keep flying for a moment so the player can see how it ended.
 	if sim.no_more_shots_possible():
 		end_timer += CombatSim.FIXED_DT
 		if end_timer >= END_DELAY:
 			_finish_combat()
-
-
-# Shows the shots and explosions of the last simulation step.
-func _show_combat_step() -> void:
-	for hit in sim.hits:
-		var source = displays[hit.source.id]
-		if hit.weapon.look != "bullet":
-			source["node"].play_fire(BattleEffects.CHARGE_TIME)
-		effects.fire(source, displays[hit.target.id], hit)
-	for torpedo in sim.launches:
-		displays[torpedo.source.id]["node"].play_fire(BattleEffects.CHARGE_TIME)
-	for explosion in sim.explosions:
-		var torpedo = explosion.torpedo
-		effects.blast(Vector2(torpedo.x, torpedo.y), torpedo.weapon.splash_radius, "player" if torpedo.source.is_player else "enemy")
-		for hit in explosion.hits:
-			_on_shot_landed(displays[hit.target.id], hit)
-	effects.torpedoes = sim.torpedoes
 
 
 func _finish_combat() -> void:
@@ -609,34 +546,6 @@ func _finish_combat() -> void:
 		roundi(result["player_hp"])
 	]
 	_set_phase(Phase.RESULT)
-
-
-func _update_displays(delta: float) -> void:
-	for d in displays:
-		var ship: CombatSim.Ship = d["ship"]
-		if ship.alive:
-			d["shown_pos"].y = ship.y
-		elif not d["exploded"]:
-			# Already destroyed in the simulation, but the shot has not visibly landed yet.
-			d["shown_pos"].y += ship.velocity * delta
-		if d["shown_hp"] <= 0.0 and not d["exploded"] and not effects.is_charging(d):
-			d["exploded"] = true
-			effects.explode(d)
-		d["node"].visible = not d["exploded"] and not ship.escaped
-		d["node"].global_position = _unit_to_screen(d["shown_pos"])
-
-
-func _on_shot_landed(target: Dictionary, hit: CombatSim.Hit) -> void:
-	if hit.shield_damage > 0.0:
-		target["shown_shield"] -= hit.shield_damage
-		target["node"].set_shield_ratio(target["shown_shield"] / target["ship"].max_shield)
-		if target["shown_shield"] <= 0.0:
-			effects.break_shield(target)
-		effects.show_damage(target, hit.shield_damage, true)
-	else:
-		target["shown_hp"] -= hit.damage
-		target["node"].set_hp_ratio(target["shown_hp"] / target["ship"].max_hp)
-		effects.show_damage(target, hit.damage, false)
 
 
 func _draw_panels() -> void:
@@ -674,7 +583,7 @@ func _draw_attack_range() -> void:
 	for e in enemy_roster:
 		var side = absf(e["place"].x - place.x)
 		if weapons.any(func(w): return WeaponShape.covers(w["shape"], side)):
-			draw_arc(_place_to_screen("enemy", e["place"]), 36.0, 0.0, TAU, 32, Color(1.0, 0.85, 0.3, 0.9), 2.5)
+			draw_arc(_place_to_screen("enemy", e["place"]), 52.0 * unit_to_px, 0.0, TAU, 32, Color(1.0, 0.85, 0.3, 0.9), 2.5)
 
 
 # One outline around a ship at `at`, in units, cut at the edges of the battlefield.
@@ -700,12 +609,11 @@ func _draw_tray_slots() -> void:
 
 
 func _zone_rect(side: String) -> Rect2:
-	var top = CombatSim.FRONT_DISTANCE if side == "player" else -enemy_zone_depth
-	var depth = Placement.ZONE_DEPTH if side == "player" else enemy_zone_depth
-	return Rect2(
-		_unit_to_screen(Vector2(0.0, top - ZONE_PADDING)),
-		Vector2(CombatSim.FIELD_WIDTH, depth + (ZONE_PADDING * 2.0)) * unit_to_px
-	)
+	var top = CombatSim.FRONT_DISTANCE if side == "player" else -ENEMY_ZONE_DEPTH
+	var depth = Placement.ZONE_DEPTH if side == "player" else ENEMY_ZONE_DEPTH
+	var from = _unit_to_screen(Vector2(0.0, top - ZONE_PADDING))
+	var to = _unit_to_screen(Vector2(CombatSim.FIELD_WIDTH, top + depth + ZONE_PADDING))
+	return Rect2(from, to - from).abs()
 
 
 func _place_to_screen(side: String, place: Vector2) -> Vector2:
@@ -713,12 +621,4 @@ func _place_to_screen(side: String, place: Vector2) -> Vector2:
 
 
 func _unit_to_screen(unit_pos: Vector2) -> Vector2:
-	return Vector2(
-		unit_origin_px.x + (unit_pos.x * unit_to_px),
-		unit_origin_px.y + (unit_pos.y * unit_to_px)
-	)
-
-
-func _clear_children(parent_node: Node) -> void:
-	for c in parent_node.get_children():
-		c.queue_free()
+	return battle_view.unit_to_screen(unit_pos)

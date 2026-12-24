@@ -1,9 +1,9 @@
 extends RefCounted
-# The combat rules from PROTOTYPE.md. No nodes, no graphics, no randomness.
+# The combat rules from docs/COMBAT.md. No nodes, no graphics, no randomness.
 # The game and the simulations must both use this file.
 #
 # Distances are in units. The player moves up (y decreases), the enemy moves down.
-# y = 0 is the enemy front line, y = FRONT_DISTANCE the player front line.
+# y = 0 is the enemy front line, y = front_distance the player front line.
 
 const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd")
 const WeaponShape = preload("res://Scenes/Battle/weapon_shape.gd")
@@ -91,7 +91,9 @@ var ships: Array[Ship] = []
 var torpedoes: Array[Torpedo] = [] # In flight.
 # Set before adding ships. Only tests need to change it here.
 var pace := PrototypeShipData.BATTLE_PACE
-# How far past the opposing front line ships leave the field. Crossfire moves it back to the bases.
+# Between the two front lines. Crossfire uses a longer field.
+var front_distance := FRONT_DISTANCE
+# How far past the opposing front line ships leave the field. Negative to leave before it (Crossfire bases).
 var exit_depth := 0.0
 
 # What happened during the last step, for the display.
@@ -126,7 +128,7 @@ func add_ship(is_player: bool, type: String, place: Vector2) -> Ship:
 	ship.priority = stats.get("priority", "")
 	ship.is_player = is_player
 	ship.x = place.x
-	ship.y = start_y(is_player, place.y)
+	ship.y = front_distance + place.y if is_player else -place.y
 	var speed := PrototypeShipData.SHIP_SPEED * pace
 	ship.velocity = -speed if is_player else speed
 	ship.hp = stats["hp"]
@@ -156,7 +158,7 @@ func step() -> void:
 	for ship in ships:
 		if ship.is_active():
 			ship.y += ship.velocity * FIXED_DT
-			ship.escaped = ship.y <= -exit_depth if ship.is_player else ship.y >= FRONT_DISTANCE + exit_depth
+			ship.escaped = ship.y <= -exit_depth if ship.is_player else ship.y >= front_distance + exit_depth
 	if not torpedoes.is_empty():
 		_move_torpedoes()
 
@@ -215,9 +217,9 @@ func no_more_shots_possible() -> bool:
 func run_to_end() -> float:
 	var steps := 0
 	while not no_more_shots_possible() and steps * FIXED_DT < MAX_BATTLE_TIME:
-		var quiet_steps := _count_quiet_steps()
+		var quiet_steps := count_quiet_steps(true)
 		if quiet_steps > 0:
-			_move_only(quiet_steps)
+			move_only(quiet_steps)
 			steps += quiet_steps
 		else:
 			step()
@@ -376,8 +378,9 @@ func _create_hit(source: Ship, target: Ship, weapon: Weapon, damage: float) -> H
 	return hit
 
 
-# How many steps can pass before any ship could fire, leave the field or end the battle.
-func _count_quiet_steps() -> int:
+# How many steps can pass before any ship could fire or leave the field. With stop_at_end, also before
+# the battle is over (see no_more_shots_possible).
+func count_quiet_steps(stop_at_end: bool) -> int:
 	if not torpedoes.is_empty():
 		return 0
 	var next_event := MAX_BATTLE_TIME
@@ -385,7 +388,7 @@ func _count_quiet_steps() -> int:
 	for ship in ships:
 		if not ship.is_active():
 			continue
-		var distance_to_line := exit_depth + (ship.y if ship.is_player else FRONT_DISTANCE - ship.y)
+		var distance_to_line := exit_depth + (ship.y if ship.is_player else front_distance - ship.y)
 		next_event = minf(next_event, distance_to_line / absf(ship.velocity))
 		for target in ships:
 			if target.is_player == ship.is_player or not target.is_active():
@@ -404,11 +407,11 @@ func _count_quiet_steps() -> int:
 				elif not weapon.already_hit.has(target.id):
 					next_event = minf(next_event, time_to_range)
 	# Stop two steps early so rounding can never skip an event.
-	return maxi(0, int(minf(next_event, battle_end) / FIXED_DT) - 2)
+	return maxi(0, int((minf(next_event, battle_end) if stop_at_end else next_event) / FIXED_DT) - 2)
 
 
 # Repeats the same additions as step(), so positions stay identical to the last digit.
-func _move_only(step_count: int) -> void:
+func move_only(step_count: int) -> void:
 	for ship in ships:
 		if not ship.is_active():
 			continue
