@@ -9,8 +9,11 @@ const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd"
 const CombatSim = preload("res://Scenes/Battle/combat_sim.gd")
 const Placement = preload("res://Scenes/Battle/placement.gd")
 
+# Between two launches, on the clock of the match. Every fight is over before that. In the game, the clock
+# stops once the fight is over, until the player starts the next wave (see skip_to_launch).
 const WAVE_INTERVAL := 25.0
-const MAX_TIME := 600.0
+const MAX_WAVES := 24
+const MAX_TIME := MAX_WAVES * WAVE_INTERVAL
 const BASE_HP := 400.0
 # Damage to a base: this share of the ship's full HP and explosives, times its share of HP left.
 const BASE_DAMAGE_RATE := 0.12
@@ -37,7 +40,7 @@ const TURRET_BOUNTY := 75 # Paid to the opponent when it is destroyed.
 const MAX_TURRETS := 2
 # Where turrets go: how far in front of their own front line, in units.
 const TURRET_DEPTHS := Vector2(200.0, 400.0)
-# An enemy turret is hidden until a ship comes this close to it.
+# An enemy turret is hidden until a ship or a turret is this close to it.
 const TURRET_SIGHT := 800.0
 
 enum Result { NONE, PLAYER, ENEMY, DRAW }
@@ -93,6 +96,7 @@ var base_hits: Array[BaseHit] = []
 var destroyed_turrets: Array[Turret] = []
 
 var _steps := 0
+var _paid_wave := 0 # The last wave that has paid its income.
 var _wave_steps := roundi(WAVE_INTERVAL / CombatSim.FIXED_DT)
 var _arrived := {} # Ids of the ships that already hit a base.
 
@@ -109,15 +113,6 @@ func opponent(side: Fleet) -> Fleet:
 
 func time() -> float:
 	return _steps * CombatSim.FIXED_DT
-
-
-func time_to_next_wave() -> float:
-	return posmod(-_steps, _wave_steps) * CombatSim.FIXED_DT
-
-
-# Seconds since the last wave launched. 0 before the first one.
-func time_in_wave() -> float:
-	return ((_steps - 1) % _wave_steps) * CombatSim.FIXED_DT if _steps > 0 else 0.0
 
 
 # --- Shop ---
@@ -160,9 +155,10 @@ func move(side: Fleet, ship: OwnedShip, place: Vector2) -> bool:
 	return true
 
 
-# What the next launch pays.
+# Paid when the fight is over, for the ships that were launched. Between waves: what the next one will pay.
 func income(side: Fleet) -> int:
-	return BASE_INCOME + (SHIP_INCOME * side.ships.size())
+	var ships := side.ships.size() if is_wave_over() else side.last_wave.size()
+	return BASE_INCOME + (SHIP_INCOME * ships)
 
 
 func can_buy_passive(side: Fleet, type: String) -> bool:
@@ -263,6 +259,18 @@ func known_ships(side: Fleet) -> Array[OwnedShip]:
 
 # --- Match ---
 
+# True once every ship of the wave is destroyed or gone, and before the first wave.
+func is_wave_over() -> bool:
+	return sim.torpedoes.is_empty() and not sim.ships.any(func(ship): return ship.is_active() and ship.velocity != 0.0)
+
+
+# Once the fight is over: goes straight to the moment of the next launch. Opponents shop on the way.
+# The result is the same as waiting.
+func skip_to_launch() -> void:
+	while result == Result.NONE and not is_launch_due():
+		_advance()
+
+
 func step_count() -> int:
 	return _steps
 
@@ -275,6 +283,8 @@ func step() -> void:
 	launched = []
 	base_hits = []
 	destroyed_turrets = []
+	for controller in controllers: # They all look before anyone buys, so that none sees more.
+		controller.look(self)
 	for controller in controllers:
 		controller.act(self)
 	if is_launch_due():
@@ -292,6 +302,10 @@ func step() -> void:
 	for side in [player, enemy]:
 		if not side.turrets.is_empty():
 			_check_turrets(side)
+	if _paid_wave < wave and is_wave_over():
+		_paid_wave = wave
+		for side in [player, enemy]:
+			side.scrap += BASE_INCOME + (SHIP_INCOME * side.last_wave.size())
 	_check_end()
 
 
@@ -304,7 +318,7 @@ func _check_turrets(side: Fleet) -> void:
 			opponent(side).scrap += TURRET_BOUNTY
 			destroyed_turrets.append(turret)
 		elif not turret.is_seen:
-			turret.is_seen = sim.ships.any(func(ship): return ship.is_player != side.is_player and ship.velocity != 0.0 and ship.is_active() and absf(turret.ship.y - ship.y) <= TURRET_SIGHT)
+			turret.is_seen = sim.ships.any(func(ship): return ship.is_player != side.is_player and ship.is_active() and Vector2(ship.x, ship.y).distance_to(Vector2(turret.ship.x, turret.ship.y)) <= TURRET_SIGHT)
 
 
 # From a ship to the opposing front line.
@@ -322,12 +336,16 @@ func is_near_enemy_base(side: Fleet) -> bool:
 # With until_wave, it stops as soon as that wave has launched.
 func run_to_end(until_wave := 0) -> void:
 	while result == Result.NONE and (until_wave == 0 or wave < until_wave):
-		var quiet := _count_quiet_steps()
-		if quiet > 0:
-			sim.move_only(quiet)
-			_steps += quiet
-		else:
-			step()
+		_advance()
+
+
+func _advance() -> void:
+	var quiet := _count_quiet_steps()
+	if quiet > 0:
+		sim.move_only(quiet)
+		_steps += quiet
+	else:
+		step()
 
 
 func _count_quiet_steps() -> int:
@@ -371,7 +389,6 @@ func _launch_wave() -> void:
 			if turret.ship == null:
 				turret.ship = sim.add_ship(side.is_player, "Turret", turret.place)
 				launched.append(turret.ship)
-		side.scrap += income(side)
 
 
 # What a ship with this share of its HP left does to a base.

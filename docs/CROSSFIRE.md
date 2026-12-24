@@ -14,7 +14,7 @@ Both sides play by exactly the same rules.
 
 Combat rules and ship stats are the same as in Combat Test, except for these:
 
-1. Each side has a base, standing just in front of its spawn area. The front lines are further apart than in Combat Test, to make room for the bases. Fights are the same, only a little later.
+1. Each side has a base, behind its ships: it fills the spawn area. The front lines are further apart than in Combat Test. Fights are the same, only a little later.
 2. The whole fleet launches at the start, then again with every wave, with full HP and shield.
 3. A ship that reaches the enemy base hits it once and leaves the field.
 4. Damage to a base depends on the ship: its weight (full HP) and the explosives on board, times its share of HP left. A big ship hits hard by its weight, a Torpedo ship by its warheads, and an almost destroyed ship does almost nothing. Shields do not count.
@@ -24,9 +24,9 @@ Combat rules and ship stats are the same as in Combat Test, except for these:
 | Rule | Value |
 |---|---|
 | Base HP | 400 |
-| Time between waves | 25 s |
+| Time between waves | The player decides, once the fight is over |
 | Damage to a base | 12% of (full HP + explosives), x share of HP left |
-| Longest match | 10 min |
+| Longest match | 24 waves |
 | Distance between the two front lines | 1400 units (Combat Test: 1000) |
 | Distance from a base to the front line behind it | 100 units |
 | Distance from the enemy front line at which a ship scouts | 500 units |
@@ -46,16 +46,17 @@ Combat rules and ship stats are the same as in Combat Test, except for these:
 | Rule | Value |
 |---|---|
 | Starting scrap | 400 |
-| Income, each time a wave launches | 60, and 10 more for each ship in the wave |
+| Income, when a fight is over | 60, and 10 more for each ship launched |
 | Any ship | 100 |
 | Selling a ship that has fought | 70 |
 | Selling a ship bought since the last wave | 100, so that a mistake costs nothing |
 | Largest fleet | 10 ships |
 <!-- end -->
 
+- **The player starts each wave with a button.** Once the fight is over, the game waits, with no time limit.
 - Everything can be done at any time, also during a pause. It applies from the next wave.
 - Moving a ship is free.
-- **Ships bring income, everything else does not.** [Decided] A ship pays each time it launches, not when it destroys something. So the losing side keeps its income, and upgrades and Sentries are power or safety without income.
+- **Ships bring income, everything else does not.** [Decided] A ship pays for each wave it is launched in, even if it is destroyed. The scrap arrives when the fight is over. So the losing side keeps its income, and upgrades and Sentries are power or safety without income.
 - Destroying ships gives no scrap. The winning side already gains base damage and information.
 
 ### Passive upgrades
@@ -109,7 +110,7 @@ Defense only: it earns nothing, never attacks the base, and stays until destroye
 | HP | 350 |
 | Weapon | 15 damage every 1 s, up to 250 units all around |
 | Paid to the enemy when destroyed | 75 scrap |
-| Seen by the enemy | Once a ship comes within 800 units |
+| Seen by the enemy | Once a ship or a Sentry is within 800 units |
 <!-- end -->
 
 - It appears with the next wave. Until then, it can be moved, or cancelled for its full price. After that, it cannot be moved or sold.
@@ -119,13 +120,15 @@ Defense only: it earns nothing, never attacks the base, and stays until destroye
 ### Fog of war
 
 - The enemy's next wave is hidden, including the first one.
-- Every ship is visible once it has launched, so each side always knows the opponent's last wave.
-- When one of its ships gets close enough to the enemy's front line, a side sees the enemy's next wave, until it launches. This happens 11 to 14 s after a launch and leaves 11 to 14 s to react.
-- The enemy base and its surroundings are hidden, unless one of the player's ships is that close. Its HP is always shown.
+- Launched ships come out of the fog when one of the player's ships or Sentries is close enough. Each side still always knows the opponent's last wave, shown in the small layout.
+- When one of its ships gets close enough to the enemy's front line, a side sees the enemy's next wave, until it launches. This happens 11 to 14 s after a launch. The player then has all the time they want to react.
+- The enemy's half of the map is in the fog, and a little more. **The map itself stays visible, but dark like at night:** the background and the enemy base. Ships, Sentries, shots and explosions there are hidden. The player's ships and Sentries clear the fog around them, little by little as they come closer.
+- **A Sentry placed forward sees the enemy's Sentries** as soon as it appears. It never reveals the next wave: only ships do.
+- The HP of the enemy base is always shown, fainter while the base is in the fog.
 
 ### Opponents
 
-Scripted, in `Scenes/Battle/crossfire_ai.gd`. They follow the same rules and the same fog as the player. They shop 8 s after each launch, and again if they scout. Each one is a small set of numbers, so that a program can tune them later.
+Scripted, in `Scenes/Battle/crossfire_ai.gd`. They follow the same rules and the same fog as the player. They shop as soon as a fight is over, before the player makes any change, and again if they scout. Each one is a small set of numbers, so that a program can tune them later.
 
 | Opponent | Style |
 |---|---|
@@ -139,7 +142,7 @@ They use an active upgrade as soon as it touches two ships, or one if the ship m
 
 | | Left | Middle | Right |
 |---|---|---|---|
-| **Top** | Spawn area | Combat area, with the player's base | Enemy base, hidden by fog |
+| **Top** | The player's base, where ships spawn | Combat area, with a zone for turrets at each end. The enemy's is in the fog | Enemy base, hidden by fog |
 | **Bottom** | Fleet layout | Shop | Menu: opponent, Start or Pause, Main menu |
 
 - The **fleet layout** is where the next wave is prepared. It moves to the spawn area when the wave launches. Beside it, a second small layout shows what is known of the enemy: its last wave, or its next one after scouting.
@@ -148,7 +151,8 @@ They use an active upgrade as soon as it touches two ships, or one if the ship m
 - The shop has four tabs: **Ships**, **Passive**, **Active** and **Defense**. Sentries are in Defense.
 - With the Active tab open, click a ship of the fleet to load its upgrade, and again to cancel it. The card can also be dragged onto the ship.
 - Drag a Sentry from the shop to the combat area. Its zone and its range are shown.
-- Space or the button pauses.
+- The large button and Space start the next wave, and pause during a fight.
+- Both sides of the battlefield have the same size. The HP of each base is at the top of its area, as a number and a bar.
 - "Play again" restores the starting purchases. "Surprise me" picks an opponent at random and names it at the end.
 
 ### Why it works this way
@@ -164,9 +168,10 @@ They use an active upgrade as soon as it touches two ships, or one if the ship m
 - The enemy base is hidden unless a player ship is close. [Decided]
 - The fleet is prepared in its own area, separate from the combat area. [Decided]
 - The opponent is scripted at first, with the same rules and information as the player. [Decided in principle]
-- One match lasts up to about 10 minutes, or 20 waves. [To test]
+- The player decides when the next wave starts, which suits a game against the computer. A timer would be needed against other players. [To test]
+- One match lasts up to about 20 waves. [To test]
 
-**Why a wave every 25 s.** With 20 s, there was too little time to think about placement. Waves never meet: each one is a separate fight. With 10 s, survivors met the next wave, already damaged, and more than half of the pairs of different fleets never damaged a base. Perhaps 30 s later. [To test]
+**Waves never meet:** each one is a separate fight, and with the same two fleets it always gives the same result. When a wave launched every 10 s, survivors met the next one, already damaged, and more than half of the pairs of different fleets never damaged a base. Simulations use a wave every 25 s, which gives exactly the same matches.
 
 ### In the code
 
@@ -210,6 +215,10 @@ Suggested order, now that upgrades and a turret exist [Proposed]:
 2. **A technology tree,** once there is enough content. It could lead to the [branches](COMBAT.md#branches).
 
 Another passive upgrade to try: a ship type changes which type it targets first.
+
+### Vision and long-range weapons [Idea]
+
+Future weapons with a very long range could only fire at what their side sees. Sentries would then be useful for attack too: placed forward, they would show targets to the ships behind them.
 
 ### Open questions
 

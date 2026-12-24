@@ -24,8 +24,6 @@ const STYLES := {
 	# Answers what it sees, and sells what no longer works.
 	"Adapter": {"mix": {"Railgun": 0.33, "Torpedo": 0.33, "Bulwark": 0.33}, "counter": 0.6, "sells": true, "passives": 3, "passive_at_fleet": 10, "turrets": 1, "turret_at_fleet": 10, "actives": 2}
 }
-# When it shops, in seconds after a launch. It shops again as soon as it scouts the next wave.
-const SHOPPING_TIME := 8.0
 # Preferred distances behind the front line: Bulwarks in front, the others behind.
 const DEPTHS := {"Bulwark": [0.0, 25.0], "Torpedo": [100.0, 125.0], "Railgun": [150.0, 200.0]}
 # Beyond this distance, allies no longer make a place less attractive.
@@ -39,6 +37,7 @@ var is_player: bool
 var style: Dictionary
 var random := RandomNumberGenerator.new()
 
+var _seen: Array = [] # The enemy ships it knows of when it shops.
 var _shopped_wave := -1
 var _scouted_wave := -1
 var _turrets_bought := 0
@@ -50,14 +49,27 @@ func _init(for_player: bool, with_style: Dictionary, random_seed: int) -> void:
 	random.seed = random_seed
 
 
+# It shops when a fight is over, and as soon as it scouts the next wave.
+func _wants_to_shop(game) -> bool:
+	if game.wave != _shopped_wave and game.is_wave_over():
+		return true
+	return (game.player if is_player else game.enemy).has_scouted and game.wave != _scouted_wave
+
+
+# Called at the start of every step, before anyone acts.
+func look(game) -> void:
+	if _wants_to_shop(game):
+		_seen = game.known_ships(game.player if is_player else game.enemy).duplicate()
+
+
 # Called at the start of every step.
 func act(game) -> void:
 	var side = game.player if is_player else game.enemy
-	if game.wave != _shopped_wave and (game.wave == 0 or game.time_in_wave() >= SHOPPING_TIME):
-		_shopped_wave = game.wave
-		_shop(game, side)
-	elif side.has_scouted and game.wave != _scouted_wave:
-		_scouted_wave = game.wave
+	if _wants_to_shop(game):
+		if game.is_wave_over():
+			_shopped_wave = game.wave
+		if side.has_scouted:
+			_scouted_wave = game.wave
 		_shop(game, side)
 	if game.step_count() % AIM_STEPS == 0:
 		_use_actives(game.sim)
@@ -65,19 +77,15 @@ func act(game) -> void:
 
 # Steps that can be skipped without missing an action. Scouting is watched by the match itself.
 func steps_to_next_action(game) -> int:
-	var side = game.player if is_player else game.enemy
-	if side.has_scouted and game.wave != _scouted_wave:
+	if _wants_to_shop(game):
 		return 0
-	var steps := 1000000
 	if game.sim.ships.any(func(ship): return ship.is_player == is_player and ship.has_active and ship.is_active()):
-		steps = posmod(-game.step_count(), AIM_STEPS)
-	if game.wave == _shopped_wave:
-		return steps
-	return mini(steps, int((SHOPPING_TIME - game.time_in_wave()) / CombatSim.FIXED_DT) - 2)
+		return posmod(-game.step_count(), AIM_STEPS)
+	return 1000000
 
 
 func _shop(game, side) -> void:
-	var wanted := wanted_shares(game.known_ships(side))
+	var wanted := wanted_shares(_seen)
 	while true:
 		var wants_turret: bool = _turrets_bought < style.get("turrets", 0) and side.turrets.size() < game.MAX_TURRETS and side.ships.size() >= style["turret_at_fleet"]
 		var passive := _next_passive(side)

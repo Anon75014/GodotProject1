@@ -4,7 +4,7 @@ Last updated: 24 December 2026. The history is in [LOG.md](LOG.md).
 
 ## Current goal
 
-**Playtest the third version of [Crossfire](docs/CROSSFIRE.md):** slower waves, stronger hits on the base, passive and active upgrades, the Sentry, and income that grows with the fleet.
+**Playtest [Crossfire](docs/CROSSFIRE.md) with a button that starts each wave,** income after the fight, and the base inside the spawn area.
 
 ## Crossfire playtest
 
@@ -18,7 +18,9 @@ Play at least one match against each opponent.
 
 **Watch for**
 
-- Is 25 s enough to think, load an upgrade and move ships? Is it ever too long?
+- Does it still feel too fast, now that nothing presses you between waves?
+- Is anything lost without a timer? How long do you usually take between waves?
+- Do the ships stand out enough in front of the base? Is it better there than in front of the spawn area?
 - Is there enough to do in the first wave now?
 - With the new income, do you have to choose between ships and upgrades?
 - Does a ship that gets through feel punishing?
@@ -34,6 +36,7 @@ Play at least one match against each opponent.
 | Area | Problem |
 |---|---|
 | Crossfire | Buying ships until the fleet is full is [always right](docs/BALANCE.md#crossfire-results), so early waves offer little choice. A cheaper ship that earns more could fix this |
+| Crossfire | An even mix of ships that never adapts [beats the three opponents](docs/BALANCE.md#crossfire-results) most of the time |
 | Crossfire | Two Big torpedoes almost [win a wave alone](docs/BALANCE.md#what-upgrades-and-sentries-are-worth), for 150 scrap. To confirm in the playtest |
 | Balance | Railguns with Bulwarks are a bit [too strong together](docs/BALANCE.md#results-average-win-rates). To watch, not to fix yet |
 | Balance | Wins are costly: many of them lose 2 or 3 ships, and draws are common. This matters if losses carry over between fights |

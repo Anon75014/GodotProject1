@@ -15,6 +15,7 @@ var total := 0
 
 func _initialize() -> void:
 	_test_waves_and_income()
+	_test_start_wave()
 	_test_shop()
 	_test_base_damage()
 	_test_passives()
@@ -42,7 +43,7 @@ func _run(game: CrossfireMatch, until: float) -> void:
 		game.step()
 
 
-# The whole fleet launches every 25 s with full HP, and each launch pays the income.
+# The whole fleet launches every 25 s with full HP, and the income is paid once each fight is over.
 func _test_waves_and_income() -> void:
 	var game = CrossfireMatch.new()
 	_buy_fleet(game, game.player, "4 Railguns")
@@ -55,8 +56,30 @@ func _test_waves_and_income() -> void:
 			launches.append([roundi(before), game.launched.size(), game.player.scrap])
 	var income = CrossfireMatch.BASE_INCOME + (4 * CrossfireMatch.SHIP_INCOME)
 	var start = CrossfireMatch.START_SCRAP
-	_report(launches == [[0, 8, start + income], [25, 8, start + (2 * income)], [50, 8, start + (3 * income)]], "a full wave and its income every 25 s", str(launches))
+	_report(launches == [[0, 8, start], [25, 8, start + income], [50, 8, start + (2 * income)]], "a full wave and its income every 25 s", str(launches))
 	_report(income == 100, "4 ships bring 100 scrap per wave", str(income))
+
+
+# Income comes with the end of the fight, for the ships that were launched. Skipping the wait changes nothing.
+func _test_start_wave() -> void:
+	var game = CrossfireMatch.new()
+	game.buy(game.player, "Railgun", Vector2(375, 0))
+	_run(game, 16.0)
+	var during = [game.is_wave_over(), game.player.scrap]
+	game.buy(game.player, "Bulwark", Vector2(500, 0))
+	_run(game, 17.0)
+	_report(during == [false, 300] and game.is_wave_over() and game.player.scrap == 270, "income is paid when the fight is over", "%s, then %d scrap" % [during, game.player.scrap])
+
+	var states = []
+	for skips in [true, false]:
+		game = CrossfireMatch.new()
+		game.controllers = [CrossfireAI.new(true, CrossfireAI.STYLES["Defender"], 1), CrossfireAI.new(false, CrossfireAI.STYLES["Adapter"], 2)]
+		while game.wave < 12 and game.result == CrossfireMatch.Result.NONE:
+			game.step()
+			if skips and game.is_wave_over():
+				game.skip_to_launch()
+		states.append(str([game.time(), game.wave, game.player.base_hp, game.enemy.base_hp, game.player.scrap, game.enemy.scrap, game.enemy.ships.map(func(ship): return [ship.type, ship.place])]))
+	_report(states[0] == states[1], "starting a wave early gives the same match as waiting", "")
 
 
 func _test_shop() -> void:
@@ -219,6 +242,19 @@ func _test_turret() -> void:
 	_run(game, 24.0)
 	var hp = [turret.ship.hp]
 	_report(hidden and turret.is_seen and turret.ship.y == 300.0 and hp[0] == 270.0, "a turret stays in place and is seen from close", "%d HP left" % hp[0])
+
+	# Sentries see each other too, when they stand far enough forward.
+	var seen = []
+	for depth in [-200, -400]:
+		var other = CrossfireMatch.new()
+		other.player.scrap = 1000
+		other.enemy.scrap = 1000
+		other.buy_turret(other.player, Vector2(375, depth))
+		var hidden_turret = other.buy_turret(other.enemy, Vector2(375, -300))
+		other.step()
+		seen.append(hidden_turret.is_seen)
+	_report(seen == [false, true], "a Sentry placed forward sees enemy Sentries", str(seen))
+
 	_run(game, 26.0)
 	_report(turret.ship.hp == hp[0], "a turret is not repaired", "%d HP" % turret.ship.hp)
 	var scrap = game.player.scrap
@@ -300,7 +336,11 @@ func _test_opponent_sees_no_more_than_player() -> void:
 		game.player.scrap = 1000
 		for x in [225, 525]:
 			game.buy(game.player, secret, Vector2(x, 200))
-		_run(game, 9.0)
+		while not game.is_wave_over():
+			game.enemy.has_scouted = false
+			game.step()
+		game.enemy.has_scouted = false
+		game.skip_to_launch()
 		choices.append(game.enemy.ships.map(func(ship): return [ship.type, ship.place]))
 	_report(choices[0] == choices[1] and choices[1] == choices[2], "opponents do not see hidden purchases", "")
 
@@ -338,7 +378,7 @@ func _test_end() -> void:
 	_buy_fleet(game, game.player, "4 Railguns")
 	_buy_fleet(game, game.enemy, "4 Railguns")
 	game.run_to_end()
-	_report(game.result == CrossfireMatch.Result.DRAW and roundi(game.time()) == 600, "equal fleets draw after 10 minutes", "%d s" % game.time())
+	_report(game.result == CrossfireMatch.Result.DRAW and roundi(game.time()) == 600, "equal fleets draw after 24 waves", "%d waves" % game.wave)
 
 
 func _report(passed: bool, title: String, details: String) -> void:

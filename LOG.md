@@ -8,6 +8,38 @@ It starts on 24 December 2026, with Crossfire. Before that, all the work was on 
 
 ## 24 December 2026
 
+### Night instead of fog
+
+| Area | Type | What was raised | Outcome |
+|---|---|---|---|
+| Crossfire | Playtest | The fog hides the background, which feels wrong. In Warcraft the map stays visible but dark, and only enemy units are hidden. | Done the same way. The enemy base is part of the map, so it stays visible in the dark. |
+| Crossfire | Request | Use the random backgrounds of the battle test. | A new one for each match. Both modes share the same list. |
+
+### More fog
+
+| Area | Type | What was raised | Outcome |
+|---|---|---|---|
+| Crossfire | Playtest | The game feels good for an early version, and active upgrades are really cool. | No change. |
+| Crossfire | Request | The fog only covers the enemy base. It should cover at least half of the map at first. | It now begins just before the middle. Ships see as far as Sentries, so that they do not fight targets in the fog. |
+
+### A softer fog
+
+| Area | Type | What was raised | Outcome |
+|---|---|---|---|
+| Crossfire | Playtest | The rhythm is great: choosing when a wave starts feels much better. | The button stays. |
+| Crossfire | Request | The fog should start closer to the base, with a smoother fade, and lift progressively. The enemy's HP should be fainter in the fog. | Done. Each ship clears a soft circle around it. |
+| Crossfire | Request | Turrets could push the fog back, which could matter for future long-range weapons. | Sentries clear the fog and see enemy Sentries. The link with long-range weapons is kept as an idea. |
+
+### The player starts each wave
+
+| Area | Type | What was raised | Outcome |
+|---|---|---|---|
+| Crossfire | Playtest | Fun, and the opponents are not bad: they win so far. | |
+| Crossfire | Playtest | Too fast: hard to watch the fight and plan the next wave at the same time. | A button starts each wave, at least for playtests. Opponents shop as soon as the fight is over, so waiting gives them nothing more. |
+| Crossfire | Request | Pay the income at the end of the fight. | Done. |
+| Crossfire | Request | Try the base inside the spawn area, with a picture as background. | Done, to test. |
+| Crossfire | Request | Show both bases whole and at the same size, with their HP at the top and no thick bar at the edge. | Done. The battlefield is now symmetrical, and the edge is a soft shade. |
+
 ### First playtest of the third version
 
 | Area | Type | What was raised | Outcome |

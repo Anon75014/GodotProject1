@@ -2,12 +2,15 @@ extends Node2D
 # The Crossfire screen. The player's fleet flies from left to right.
 # The rules, prices and scouting are in crossfire_match.gd, the opponents in crossfire_ai.gd.
 #
-#   spawn area   | base        combat area         enemy base (in the fog)
+#   base (spawn) | turrets     combat area     enemy turrets | enemy base (spawn)
+#                |                                      (in the fog)
 #   -------------+--------------------------------------+----------------
 #   fleet layout | shop                                 | menu
 #
 # The fleet layout shows the next wave, seen from above at a smaller scale. Next to it is what the player
 # knows of the enemy fleet, facing it. Ships appear in the spawn area when their wave launches.
+#
+# When a fight is over, the match waits until the player starts the next wave.
 #
 # Ships with an active upgrade glow in the combat area. Dragging from one slows time and aims; releasing fires.
 
@@ -15,6 +18,7 @@ const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd"
 const CombatSim = preload("res://Scenes/Battle/combat_sim.gd")
 const CrossfireMatch = preload("res://Scenes/Battle/crossfire_match.gd")
 const CrossfireAI = preload("res://Scenes/Battle/crossfire_ai.gd")
+const BattleBackground = preload("res://Scenes/Battle/battle_background.gd")
 const BattleView = preload("res://Scenes/Battle/battle_view.gd")
 const ShipView = preload("res://Scenes/Battle/ship_view.gd")
 const Placement = preload("res://Scenes/Battle/placement.gd")
@@ -23,21 +27,33 @@ const WeaponShape = preload("res://Scenes/Battle/weapon_shape.gd")
 const SCREEN_SIZE := Vector2(1920, 1080)
 const BOTTOM_TOP := 730.0
 const FIELD_SCALE := BOTTOM_TOP / CombatSim.FIELD_WIDTH # Pixels per unit.
-const LEFT_EDGE := 1745.0 # Distance from the enemy front line to the left of the screen, in units.
+# Both sides have the same space behind their front line. From the enemy front line to the left of the screen, in units.
+const LEFT_EDGE := (CrossfireMatch.FRONT_DISTANCE + (SCREEN_SIZE.x / FIELD_SCALE)) * 0.5
 # Space drawn around the zones so that ships on their edge fit inside.
 const ZONE_PADDING := 55.0
 const SPAWN_WIDTH := (LEFT_EDGE - CrossfireMatch.FRONT_DISTANCE + ZONE_PADDING) * FIELD_SCALE
 const MENU_LEFT := 1480.0
 
-# Where the bases stand, in units: a rectangle in the middle of the field, against the spawn areas.
-const BASE_DEPTH := 95.0
-const BASE_WIDTH := 400.0
+# The bases fill the spawn areas, behind the ships.
+const BASE_TEXTURE := preload("res://Assets/Bases/Base_1.png")
+const BASE_SIZE := SPAWN_WIDTH - 6.0 # In pixels. The whole picture fits.
+const BASE_TINTS := {"player": Color(0.42, 0.46, 0.5), "enemy": Color(0.6, 0.32, 0.32)}
+const BASE_EDGE_FADE := 70.0 # The areas have a soft edge.
+const BASE_BAR := Rect2(50.0, 50.0, SPAWN_WIDTH - 100.0, 14.0) # HP, for the player. The enemy's is mirrored.
 const BASE_COLORS := {"player": Color(0.35, 0.9, 0.5), "enemy": Color(1.0, 0.4, 0.4)}
 const BASE_BLAST_RADIUS := 50.0
 const BASE_SHOT_TIME := 0.35
-const FOG_WIDTH := 590.0 # Hides the enemy base completely.
-const FOG_FADE := 220.0 # Width over which the fog thickens.
-const FOG_SPEED := 3.0 # How fast it lifts or returns, per second.
+# The fog begins on the player's half of the map. Past the middle, it is night on the map and enemy units are hidden.
+const NIGHT_SHADER := preload("res://Scenes/Maps/fog_of_war.gdshader")
+const HIDE_UNITS_SHADER := preload("res://Scenes/Maps/fog_units.gdshader")
+const NIGHT_COLOR := Color(0.03, 0.04, 0.1, 0.62)
+const FOG_START := (SCREEN_SIZE.x / 2.0) - 220.0
+const FOG_THICK := (SCREEN_SIZE.x / 2.0) + 80.0
+# Ships and Sentries clear a circle around them, in units. Its edge is soft.
+const SIGHT := CrossfireMatch.TURRET_SIGHT
+const FOG_CLEAR_SHARE := 0.6
+const FOG_SPEED := 1.2 # How fast circles open and close, per second.
+const HIDDEN_HP_OPACITY := 0.45
 
 # The two small fleet layouts.
 const LAYOUT_SCALE := 0.41
@@ -53,8 +69,8 @@ const MENU_COLOR := Color(0.02, 0.02, 0.04, 0.97)
 const GOLD := Color(1.0, 0.85, 0.3)
 
 const CARD_TOP := 838.0
-const CARD_LEFT := 575.0
-const CARD_SIZE := Vector2(286, 226)
+const CARD_LEFT := SPAWN_WIDTH + 186.0
+const CARD_SIZE := Vector2(304, 226)
 const SHIP_TEXTS := {
 	"Railgun": "Heavy shots from far away\nBeats Torpedo ships",
 	"Torpedo": "Explosions that ignore armor\nBeats Bulwarks",
@@ -75,7 +91,7 @@ const AIM_CANCEL_DISTANCE := 40.0
 const NOTICE_TIME := 1.5
 const ANY_OPPONENT := "Surprise me"
 
-enum Phase { SETUP, COMBAT, RESULT }
+enum Phase { SETUP, COMBAT, BETWEEN_WAVES, RESULT }
 enum Shop { SHIPS, PASSIVES, ACTIVES, DEFENSE }
 
 var phase := Phase.SETUP
@@ -111,8 +127,12 @@ var layout_views := {} # ShipView for each OwnedShip shown in a layout.
 var turret_views := {} # Turrets that will appear with the next wave.
 var notices: Array = [] # Floating texts: {"at", "text", "elapsed"}.
 var base_shots: Array = [] # {"from", "to", "side", "elapsed"}, on screen.
-var overlay: Node2D # Drawn above the ships: fog and shots at bases.
-var fog := 1.0 # 1 hides the enemy base, 0 shows it.
+var overlay: Node2D # Drawn above the ships: shots at bases.
+var night_layer: ColorRect # Darkens the map, under the ships.
+var units_layer: CanvasGroup # Everything that the fog hides.
+var top_layer: Node2D # Drawn above the fog.
+var fog := 1.0 # 0 once the match is over: nothing is hidden any more.
+var viewers := {} # The player's ships and Sentries that clear the fog, by ship id: {"at", "radius", "opening"}, in pixels.
 
 var shop := Shop.SHIPS
 var shop_tabs := {}
@@ -142,18 +162,39 @@ func _ready() -> void:
 func _build_layers() -> void:
 	battle_view = BattleView.new()
 	battle_view.place_landscape(Vector2(LEFT_EDGE * FIELD_SCALE, 0.0), FIELD_SCALE)
+	night_layer = ColorRect.new()
+	night_layer.size = Vector2(SCREEN_SIZE.x, BOTTOM_TOP)
+	night_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	night_layer.material = _fog_material(NIGHT_SHADER)
+	night_layer.material.set_shader_parameter("night_color", NIGHT_COLOR)
+	add_child(night_layer)
 	ghost_layer = _add_ship_layer(battle_view.transform)
-	add_child(battle_view)
+	units_layer = CanvasGroup.new()
+	units_layer.material = _fog_material(HIDE_UNITS_SHADER)
+	add_child(units_layer)
+	units_layer.add_child(battle_view)
 
 	overlay = Node2D.new()
 	overlay.draw.connect(_draw_overlay)
-	add_child(overlay)
+	units_layer.add_child(overlay)
+	top_layer = Node2D.new()
+	top_layer.draw.connect(_draw_top_layer)
+	add_child(top_layer)
 
 	for side in ["player", "enemy"]:
 		var front = _layout_rect(side == "player")
 		var padding = ZONE_PADDING * LAYOUT_SCALE
 		var x = front.end.x - padding if side == "player" else front.position.x + padding
 		layout_layers[side] = _add_ship_layer(Transform2D(PI * 0.5, Vector2.ONE * LAYOUT_SCALE / BattleView.ART_SCALE, 0.0, Vector2(x, LAYOUT_TOP)))
+
+
+func _fog_material(shader: Shader) -> ShaderMaterial:
+	var fog_material = ShaderMaterial.new()
+	fog_material.shader = shader
+	fog_material.set_shader_parameter("start_x", FOG_START)
+	fog_material.set_shader_parameter("thick_x", FOG_THICK)
+	fog_material.set_shader_parameter("clear_share", FOG_CLEAR_SHARE)
+	return fog_material
 
 
 func _add_ship_layer(with_transform: Transform2D) -> Node2D:
@@ -186,8 +227,8 @@ func _screen_to_place(point: Vector2) -> Vector2:
 
 func _build_ui() -> void:
 	wave_label = _add_label(Rect2(660, 6, 600, 44), 26, HORIZONTAL_ALIGNMENT_CENTER)
-	base_labels["player"] = _add_label(Rect2(SPAWN_WIDTH + 12.0, 6, 300, 44), 24)
-	base_labels["enemy"] = _add_label(Rect2(1600, 6, 304, 44), 24, HORIZONTAL_ALIGNMENT_RIGHT)
+	base_labels["player"] = _add_label(Rect2(0, 6, SPAWN_WIDTH, 44), 32, HORIZONTAL_ALIGNMENT_CENTER)
+	base_labels["enemy"] = _add_label(Rect2(SCREEN_SIZE.x - SPAWN_WIDTH, 6, SPAWN_WIDTH, 44), 32, HORIZONTAL_ALIGNMENT_CENTER)
 	layout_labels["player"] = _add_label(Rect2(LAYOUT_MARGIN, BOTTOM_TOP + 2.0, 180, 32), 17)
 	layout_labels["enemy"] = _add_label(Rect2(SPAWN_WIDTH - 192.0, BOTTOM_TOP + 2.0, 180, 32), 17, HORIZONTAL_ALIGNMENT_RIGHT)
 	for side in ["player", "enemy"]:
@@ -325,13 +366,14 @@ func _layout_rect(is_player: bool) -> Rect2:
 	return Rect2(Vector2(LAYOUT_MARGIN if is_player else SPAWN_WIDTH - LAYOUT_MARGIN - size.x, LAYOUT_TOP), size)
 
 
+# The picture of a base, in the middle of its spawn area.
 func _base_rect(is_player: bool) -> Rect2:
-	# Against the spawn area, which starts ZONE_PADDING in front of the front line.
-	var back = CrossfireMatch.FRONT_DISTANCE - ZONE_PADDING if is_player else ZONE_PADDING
-	var front = back - BASE_DEPTH if is_player else back + BASE_DEPTH
-	var side = (CombatSim.FIELD_WIDTH - BASE_WIDTH) * 0.5
-	var from = battle_view.unit_to_screen(Vector2(side, back))
-	return Rect2(from, battle_view.unit_to_screen(Vector2(side + BASE_WIDTH, front)) - from).abs()
+	var area = _spawn_rect(is_player)
+	return Rect2(area.get_center() - (Vector2.ONE * BASE_SIZE * 0.5), Vector2.ONE * BASE_SIZE)
+
+
+func _spawn_rect(is_player: bool) -> Rect2:
+	return Rect2(0.0 if is_player else SCREEN_SIZE.x - SPAWN_WIDTH, 0.0, SPAWN_WIDTH, BOTTOM_TOP)
 
 
 # --- Match ---
@@ -344,6 +386,8 @@ func _new_match() -> void:
 	time_speed = 1.0
 	slow_left = 0.0
 	fog = 1.0
+	viewers.clear()
+	BattleBackground.randomize_image($Background)
 	base_shots.clear()
 	notices.clear()
 	_cancel_drag()
@@ -373,6 +417,8 @@ func _on_opponent_selected(index: int) -> void:
 func _on_start_pressed() -> void:
 	if phase == Phase.COMBAT:
 		paused = not paused
+	elif phase == Phase.BETWEEN_WAVES:
+		phase = Phase.COMBAT
 	elif phase == Phase.SETUP and not game.player.ships.is_empty():
 		starting_ships = game.player.ships.map(func(ship): return {"type": ship.type, "place": ship.place, "has_active": ship.has_active})
 		starting_passives = game.player.passives.duplicate()
@@ -411,9 +457,53 @@ func _process(delta: float) -> void:
 		for shot in base_shots:
 			shot["elapsed"] += delta
 		base_shots = base_shots.filter(func(shot): return shot["elapsed"] < BASE_SHOT_TIME)
-		var is_hidden = phase != Phase.RESULT and not game.is_near_enemy_base(game.player)
-		fog = move_toward(fog, 1.0 if is_hidden else 0.0, delta * FOG_SPEED)
+		_update_fog(delta)
 	_refresh()
+
+
+# The fog lifts little by little as ships come closer, and closes again behind them.
+func _update_fog(delta: float) -> void:
+	fog = move_toward(fog, 0.0 if phase == Phase.RESULT else 1.0, delta * FOG_SPEED)
+	for id in viewers:
+		viewers[id]["is_active"] = false
+	for ship in game.sim.ships:
+		if ship.is_player and ship.is_active():
+			var viewer = viewers.get_or_add(ship.id, {"opening": 0.0})
+			viewer["at"] = battle_view.unit_to_screen(Vector2(ship.x, ship.y))
+			viewer["radius"] = SIGHT * FIELD_SCALE
+			viewer["is_active"] = true
+	var circles = PackedVector3Array()
+	for id in viewers.keys():
+		var viewer = viewers[id]
+		viewer["opening"] = move_toward(viewer["opening"], 1.0 if viewer["is_active"] else 0.0, delta * FOG_SPEED)
+		if viewer["opening"] <= 0.0 and not viewer["is_active"]:
+			viewers.erase(id)
+		elif viewer["at"].x + viewer["radius"] > FOG_START and circles.size() < 24:
+			circles.append(Vector3(viewer["at"].x, viewer["at"].y, _circle_radius(viewer)))
+	var count = circles.size()
+	circles.resize(24) # The size the shaders expect.
+	for layer in [night_layer, units_layer]:
+		layer.material.set_shader_parameter("strength", fog)
+		layer.material.set_shader_parameter("viewer_count", count)
+		layer.material.set_shader_parameter("viewers", circles)
+
+
+func _circle_radius(viewer: Dictionary) -> float:
+	return viewer["radius"] * smoothstep(0.0, 1.0, viewer["opening"])
+
+
+# How thick the fog is at a point of the screen: the formula of fog.gdshaderinc, without its clouds.
+func _fog_at(point: Vector2) -> float:
+	var thickness = fog * smoothstep(FOG_START, FOG_THICK, point.x)
+	for viewer in viewers.values():
+		var radius = maxf(_circle_radius(viewer), 1.0)
+		thickness *= smoothstep(radius * FOG_CLEAR_SHARE, radius, point.distance_to(viewer["at"]))
+	return thickness
+
+
+# The enemy's HP is always shown, but fainter while its base is in the fog.
+func _enemy_hp_opacity() -> float:
+	return lerpf(1.0, HIDDEN_HP_OPACITY, _fog_at(_spawn_rect(false).get_center()))
 
 
 # Slows down at once, and speeds up smoothly.
@@ -437,8 +527,17 @@ func _step_match() -> void:
 		notices.append({"at": battle_view.unit_to_screen(Vector2(turret.ship.x, turret.ship.y)), "text": "%s +%d scrap" % ["Enemy" if is_mine else "You:", CrossfireMatch.TURRET_BOUNTY], "elapsed": 0.0})
 	if not aim.is_empty() and not aim["ship"].is_active():
 		aim = {}
+	if game.result == CrossfireMatch.Result.NONE and game.is_wave_over():
+		_finish_wave()
 	if game.result != CrossfireMatch.Result.NONE:
 		_finish_match()
+
+
+func _finish_wave() -> void:
+	notices.append({"at": Vector2(SPAWN_WIDTH + 130.0, BOTTOM_TOP - 10.0), "text": "+%d scrap" % (CrossfireMatch.BASE_INCOME + (CrossfireMatch.SHIP_INCOME * game.player.last_wave.size())), "elapsed": 0.0})
+	game.skip_to_launch()
+	accumulator = 0.0
+	phase = Phase.BETWEEN_WAVES
 
 
 func _hide_unseen_turrets() -> void:
@@ -451,7 +550,7 @@ func _hide_unseen_turrets() -> void:
 func _show_base_hit(hit: CrossfireMatch.BaseHit) -> void:
 	var side = "player" if hit.ship.is_player else "enemy"
 	var from = battle_view.unit_to_screen(Vector2(hit.ship.x, hit.ship.y))
-	var base = _base_rect(not hit.ship.is_player).grow(-15.0)
+	var base = _base_rect(not hit.ship.is_player).grow(-90.0)
 	var to = from.clamp(base.position, base.end)
 	base_shots.append({"from": from, "to": to, "side": side, "elapsed": 0.0})
 	var target = battle_view.screen_to_unit(to)
@@ -467,9 +566,9 @@ func _finish_match() -> void:
 		CrossfireMatch.Result.ENEMY: "DEFEAT",
 		CrossfireMatch.Result.DRAW: "DRAW"
 	}[game.result]
-	result_label.text = "Opponent: %s\nYour base: %d HP\nEnemy base: %d HP\nEnemy fleet: %s\nWaves: %d, in %d min %02d s" % [
+	result_label.text = "Opponent: %s\nYour base: %d HP\nEnemy base: %d HP\nEnemy fleet: %s\nWaves: %d" % [
 		opponent_style, _shown_hp(game.player), _shown_hp(game.enemy), _describe(game.enemy.ships),
-		game.wave, int(game.time()) / 60, int(game.time()) % 60
+		game.wave
 	]
 	result_panel.visible = true
 
@@ -477,17 +576,20 @@ func _finish_match() -> void:
 # --- Refresh ---
 
 func _refresh() -> void:
-	base_labels["player"].text = "Your base: %d HP" % _shown_hp(game.player)
-	base_labels["enemy"].text = "Enemy base: %d HP" % _shown_hp(game.enemy)
+	base_labels["player"].text = str(_shown_hp(game.player))
+	base_labels["enemy"].text = str(_shown_hp(game.enemy))
+	base_labels["enemy"].modulate.a = _enemy_hp_opacity()
 	if phase == Phase.SETUP:
 		wave_label.text = "Prepare your first wave"
+	elif phase == Phase.BETWEEN_WAVES:
+		wave_label.text = "Prepare wave %d of %d" % [game.wave + 1, CrossfireMatch.MAX_WAVES]
 	else:
-		wave_label.text = "Wave %d, next in %d s%s" % [game.wave, ceili(game.time_to_next_wave()), " (paused)" if paused else ""]
+		wave_label.text = "Wave %d of %d%s" % [game.wave, CrossfireMatch.MAX_WAVES, " (paused)" if paused else ""]
 	layout_labels["player"].text = "Your fleet: %d of %d" % [game.player.ships.size(), CrossfireMatch.MAX_SHIPS]
 	layout_labels["enemy"].text = "Enemy: hidden" if game.wave == 0 else ("Enemy: next wave" if game.player.has_scouted else "Enemy: last wave")
 
 	scrap_label.text = "%d scrap" % game.player.scrap
-	income_label.text = "+%d per wave" % game.income(game.player)
+	income_label.text = "+%d after the fight" % game.income(game.player)
 	hint_label.text = _hint()
 	for tab in shop_tabs:
 		shop_tabs[tab].set_pressed_no_signal(tab == shop)
@@ -499,13 +601,17 @@ func _refresh() -> void:
 		var is_owned = type in game.player.passives
 		price_labels[Shop.PASSIVES][type].text = "Owned" if is_owned else "%d scrap" % CrossfireMatch.PASSIVE_COST
 		price_labels[Shop.PASSIVES][type].modulate.a = 1.0 if is_owned or game.can_buy_passive(game.player, type) else 0.35
-	start_button.text = "Start" if phase == Phase.SETUP else ("Resume" if paused else "Pause")
+	if phase in [Phase.SETUP, Phase.BETWEEN_WAVES]:
+		start_button.text = "Start wave %d" % (game.wave + 1)
+	else:
+		start_button.text = "Resume" if paused else "Pause"
 	start_button.disabled = phase == Phase.RESULT or (phase == Phase.SETUP and game.player.ships.is_empty())
 	_refresh_layouts()
 	_refresh_ghost()
 	_refresh_turrets()
 	queue_redraw()
 	overlay.queue_redraw()
+	top_layer.queue_redraw()
 
 
 func _hint() -> String:
@@ -628,7 +734,7 @@ func _input(event: InputEvent) -> void:
 			if aim.is_empty():
 				_go_to_menu()
 			aim = {}
-		elif event.keycode == KEY_SPACE and phase == Phase.COMBAT:
+		elif event.keycode == KEY_SPACE and phase in [Phase.COMBAT, Phase.BETWEEN_WAVES]:
 			_on_start_pressed()
 	elif phase == Phase.RESULT:
 		return
@@ -817,10 +923,8 @@ func _ship_at(point: Vector2):
 
 func _draw() -> void:
 	# Combat area
-	draw_rect(Rect2(0, 0, SPAWN_WIDTH, BOTTOM_TOP), Color(0.07, 0.2, 0.12, 0.35), true)
-	draw_line(Vector2(SPAWN_WIDTH, 0), Vector2(SPAWN_WIDTH, BOTTOM_TOP), Color(0.5, 1.0, 0.6, 0.5), 2.0)
-	_draw_base("player", game.player)
-	_draw_base("enemy", game.enemy)
+	_draw_base("player", true)
+	_draw_base("enemy", false)
 	_draw_attack_range()
 	_draw_turret_zone()
 
@@ -847,14 +951,36 @@ func _draw() -> void:
 	_draw_swept_enemies()
 
 
-# The base fills up with its HP.
-func _draw_base(side: String, fleet: CrossfireMatch.Fleet) -> void:
-	var base = _base_rect(fleet.is_player)
-	var filled = base.size.y * maxf(fleet.base_hp, 0.0) / CrossfireMatch.BASE_HP
-	draw_rect(base, Color(0.03, 0.03, 0.05, 0.9), true)
-	draw_rect(Rect2(base.position.x, base.end.y - filled, base.size.x, filled), BASE_COLORS[side].darkened(0.5), true)
-	draw_rect(base, BASE_COLORS[side], false, 3.0)
-	draw_string(ThemeDB.fallback_font, Vector2(base.position.x, base.get_center().y + 10.0), str(_shown_hp(fleet)), HORIZONTAL_ALIGNMENT_CENTER, base.size.x, 28)
+# The base behind its ships. The enemy's is mirrored. The area fades out towards the battlefield.
+func _draw_base(side: String, is_player: bool) -> void:
+	var area = _spawn_rect(is_player)
+	var color = Color(BASE_COLORS[side].darkened(0.75), 0.5)
+	var clear = Color(color, 0.0)
+	var edge = area.end.x if is_player else area.position.x
+	var outside = edge + (BASE_EDGE_FADE if is_player else -BASE_EDGE_FADE)
+	draw_rect(area, color, true)
+	draw_polygon(
+		PackedVector2Array([Vector2(edge, 0), Vector2(outside, 0), Vector2(outside, BOTTOM_TOP), Vector2(edge, BOTTOM_TOP)]),
+		PackedColorArray([color, clear, clear, color])
+	)
+	var picture = _base_rect(is_player)
+	draw_set_transform(picture.get_center(), 0.0, Vector2(1.0 if is_player else -1.0, 1.0))
+	draw_texture_rect(BASE_TEXTURE, Rect2(-picture.size * 0.5, picture.size), false, BASE_TINTS[side])
+	draw_set_transform(Vector2.ZERO)
+
+
+# Under the number at the top. It empties towards the edge of the screen, and stays above the fog.
+func _draw_base_bar(side: String, fleet: CrossfireMatch.Fleet) -> void:
+	var bar = BASE_BAR
+	var filled = bar.size.x * maxf(fleet.base_hp, 0.0) / CrossfireMatch.BASE_HP
+	var left = bar.position.x
+	var opacity = 1.0 if fleet.is_player else _enemy_hp_opacity()
+	if not fleet.is_player:
+		bar.position.x = SCREEN_SIZE.x - bar.end.x
+		left = bar.end.x - filled
+	top_layer.draw_rect(bar, Color(0.03, 0.03, 0.05, 0.9 * opacity), true)
+	top_layer.draw_rect(Rect2(left, bar.position.y, filled, bar.size.y), Color(BASE_COLORS[side].darkened(0.1), opacity), true)
+	top_layer.draw_rect(bar, Color(BASE_COLORS[side], 0.8 * opacity), false, 2.0)
 
 
 # For the dragged ship: the area each weapon covers when it spawns.
@@ -897,14 +1023,14 @@ func _weapons_of(type: String) -> Array:
 
 # While a turret is placed: where it can go, and how far it shoots.
 func _draw_turret_zone() -> void:
-	if turret_drag.is_empty():
+	if turret_drag.is_empty() and shop != Shop.DEFENSE:
 		return
 	var zone = CrossfireMatch.TURRET_DEPTHS
 	var from = battle_view.unit_to_screen(Vector2(0.0, CrossfireMatch.FRONT_DISTANCE - zone.x))
 	var to = battle_view.unit_to_screen(Vector2(CombatSim.FIELD_WIDTH, CrossfireMatch.FRONT_DISTANCE - zone.y))
 	draw_rect(Rect2(from, to - from).abs(), Color(0.45, 0.85, 1.0, 0.1), true)
 	draw_rect(Rect2(from, to - from).abs(), Color(0.45, 0.85, 1.0, 0.6), false, 2.0)
-	var place = _turret_place()
+	var place = null if turret_drag.is_empty() else _turret_place()
 	if place != null:
 		var color = Color(0.45, 0.85, 1.0) if game.can_place_turret(game.player, place, turret_drag["turret"]) else Color(1.0, 0.3, 0.3)
 		var reach = PrototypeShipData.SHIP_STATS["Turret"]["weapons"][0]["shape"]["range"] * FIELD_SCALE
@@ -953,16 +1079,16 @@ func _draw_aim() -> void:
 		"circle":
 			for i in range(48):
 				points.append(from + offset + (Vector2.from_angle(TAU * i / 48.0) * stats["radius"]))
-			overlay.draw_line(battle_view.unit_to_screen(from), battle_view.unit_to_screen(from + offset), Color(color, 0.6), 2.0)
+			top_layer.draw_line(battle_view.unit_to_screen(from), battle_view.unit_to_screen(from + offset), Color(color, 0.6), 2.0)
 		"shield":
 			points.append(from)
 			for i in range(25):
 				points.append(from + offset.rotated(deg_to_rad(lerpf(-stats["angle"], stats["angle"], i / 24.0))))
 	for i in range(points.size()):
 		points[i] = battle_view.unit_to_screen(points[i])
-	overlay.draw_colored_polygon(points, Color(color, 0.25 if is_ready else 0.06))
+	top_layer.draw_colored_polygon(points, Color(color, 0.25 if is_ready else 0.06))
 	points.append(points[0])
-	overlay.draw_polyline(points, Color(color, 0.95 if is_ready else 0.3), 2.5, true)
+	top_layer.draw_polyline(points, Color(color, 0.95 if is_ready else 0.3), 2.5, true)
 	var unseen = game.enemy.turrets.filter(func(turret): return not turret.is_seen).map(func(turret): return turret.ship)
 	for target in game.sim.active_targets(ship, offset):
 		if target in unseen:
@@ -970,12 +1096,12 @@ func _draw_aim() -> void:
 		var at = Vector2(target.x, target.y)
 		if stats["shape"] == "circle":
 			at.y += target.velocity * stats["delay"]
-		overlay.draw_arc(battle_view.unit_to_screen(at), 34.0, 0.0, TAU, 40, Color(1, 1, 1, 0.95), 3.0, true)
+		top_layer.draw_arc(battle_view.unit_to_screen(at), 34.0, 0.0, TAU, 40, Color(1, 1, 1, 0.95), 3.0, true)
 	var left = clampf(1.0 - (aim["elapsed"] / AIM_TIME), 0.0, 1.0)
-	overlay.draw_arc(battle_view.unit_to_screen(from), 48.0, -PI * 0.5, (-PI * 0.5) + (TAU * left), 48, Color.WHITE, 4.0, true)
+	top_layer.draw_arc(battle_view.unit_to_screen(from), 48.0, -PI * 0.5, (-PI * 0.5) + (TAU * left), 48, Color.WHITE, 4.0, true)
 
 
-# Above the ships: shots at the bases, then the fog that hides the enemy base and its spawning ships.
+# Above the ships, and hidden by the fog like them: ships with an active upgrade, and shots at the bases.
 func _draw_overlay() -> void:
 	for ship in game.sim.ships:
 		if ship.has_active and ship.is_active():
@@ -985,25 +1111,22 @@ func _draw_overlay() -> void:
 		var color: Color = PrototypeShipData.SHOT_COLORS[shot["side"]]
 		overlay.draw_line(shot["from"], shot["to"], Color(color, 0.35 * fade), 12.0)
 		overlay.draw_line(shot["from"], shot["to"], Color(1, 1, 1, fade), 4.0)
-	if fog > 0.0:
-		var left = SCREEN_SIZE.x - FOG_WIDTH
-		var clear = Color(0.06, 0.07, 0.11, 0.0)
-		var thick = Color(0.06, 0.07, 0.11, fog)
-		overlay.draw_polygon(
-			PackedVector2Array([Vector2(left, 0), Vector2(left + FOG_FADE, 0), Vector2(left + FOG_FADE, BOTTOM_TOP), Vector2(left, BOTTOM_TOP)]),
-			PackedColorArray([clear, thick, thick, clear])
-		)
-		overlay.draw_rect(Rect2(left + FOG_FADE, 0, FOG_WIDTH - FOG_FADE, BOTTOM_TOP), thick, true)
+
+
+# Above the fog: what the player always sees.
+func _draw_top_layer() -> void:
+	_draw_base_bar("player", game.player)
+	_draw_base_bar("enemy", game.enemy)
 	# A turret that has been seen stays marked in the fog.
 	for turret in game.enemy.turrets:
-		if turret.is_seen and fog > 0.0:
+		if turret.is_seen:
 			var at = battle_view.unit_to_screen(Vector2(turret.ship.x, turret.ship.y))
-			overlay.draw_arc(at, 30.0, 0.0, TAU, 32, Color(BASE_COLORS["enemy"], fog), 3.0, true)
-			overlay.draw_string(ThemeDB.fallback_font, at + Vector2(-60.0, 7.0), str(ceili(turret.ship.hp)), HORIZONTAL_ALIGNMENT_CENTER, 120.0, 18, Color(1, 1, 1, fog))
+			top_layer.draw_arc(at, 30.0, 0.0, TAU, 32, Color(BASE_COLORS["enemy"], _fog_at(at)), 3.0, true)
+			top_layer.draw_string(ThemeDB.fallback_font, at + Vector2(-60.0, 7.0), str(ceili(turret.ship.hp)), HORIZONTAL_ALIGNMENT_CENTER, 120.0, 18, Color(1, 1, 1, _fog_at(at)))
 	if not aim.is_empty():
 		_draw_aim()
 	if not active_drag.is_empty():
-		_draw_ready(overlay, active_drag["at"], 18.0, GOLD)
+		_draw_ready(top_layer, active_drag["at"], 18.0, GOLD)
 	for notice in notices:
 		var fade = 1.0 - (notice["elapsed"] / NOTICE_TIME)
-		overlay.draw_string(ThemeDB.fallback_font, notice["at"] + Vector2(-120.0, -40.0 - (30.0 * (1.0 - fade))), notice["text"], HORIZONTAL_ALIGNMENT_CENTER, 240.0, 26, Color(GOLD, fade))
+		top_layer.draw_string(ThemeDB.fallback_font, notice["at"] + Vector2(-120.0, -40.0 - (30.0 * (1.0 - fade))), notice["text"], HORIZONTAL_ALIGNMENT_CENTER, 240.0, 26, Color(GOLD, fade))

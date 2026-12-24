@@ -147,9 +147,9 @@ func _match_rules() -> String:
 	return _table([
 		["Rule", "Value"],
 		["Base HP", _number(CrossfireMatch.BASE_HP)],
-		["Time between waves", "%s s" % _number(CrossfireMatch.WAVE_INTERVAL)],
+		["Time between waves", "The player decides, once the fight is over"],
 		["Damage to a base", "%s%% of (full HP + explosives), x share of HP left" % _number(CrossfireMatch.BASE_DAMAGE_RATE * 100.0)],
-		["Longest match", "%s min" % _number(CrossfireMatch.MAX_TIME / 60.0)],
+		["Longest match", "%d waves" % CrossfireMatch.MAX_WAVES],
 		["Distance between the two front lines", "%s units (Combat Test: %s)" % [_number(CrossfireMatch.FRONT_DISTANCE), _number(CombatSim.FRONT_DISTANCE)]],
 		["Distance from a base to the front line behind it", "%s units" % _number(CrossfireMatch.BASE_DISTANCE)],
 		["Distance from the enemy front line at which a ship scouts", "%s units" % _number(CrossfireMatch.SCOUT_DISTANCE)]
@@ -160,7 +160,7 @@ func _prices() -> String:
 	return _table([
 		["Rule", "Value"],
 		["Starting scrap", str(CrossfireMatch.START_SCRAP)],
-		["Income, each time a wave launches", "%d, and %d more for each ship in the wave" % [CrossfireMatch.BASE_INCOME, CrossfireMatch.SHIP_INCOME]],
+		["Income, when a fight is over", "%d, and %d more for each ship launched" % [CrossfireMatch.BASE_INCOME, CrossfireMatch.SHIP_INCOME]],
 		["Any ship", str(CrossfireMatch.SHIP_COST)],
 		["Selling a ship that has fought", str(roundi(CrossfireMatch.SHIP_COST * CrossfireMatch.REFUND))],
 		["Selling a ship bought since the last wave", "%d, so that a mistake costs nothing" % CrossfireMatch.SHIP_COST],
@@ -216,7 +216,7 @@ func _turret() -> String:
 		["HP", _number(stats["hp"])],
 		["Weapon", "%s damage every %s s, up to %s units all around" % [_number(weapon["damage"]), _number(weapon["reload"]), _number(weapon["shape"]["range"])]],
 		["Paid to the enemy when destroyed", "%d scrap" % CrossfireMatch.TURRET_BOUNTY],
-		["Seen by the enemy", "Once a ship comes within %s units" % _number(CrossfireMatch.TURRET_SIGHT)]
+		["Seen by the enemy", "Once a ship or a Sentry is within %s units" % _number(CrossfireMatch.TURRET_SIGHT)]
 	])
 
 
@@ -302,7 +302,7 @@ func _placement() -> String:
 func _crossfire_plans() -> String:
 	var points := {} # plan -> [points, matches], against the other plans
 	var durations := []
-	var mixed := [] # Between plans that use several ship types: [duration, waves].
+	var mixed := [] # Between plans that use several ship types.
 	var at_limit := 0
 	var with_lead := 0
 	var lead_wins := 0
@@ -317,9 +317,9 @@ func _crossfire_plans() -> String:
 			var record: Array = points.get_or_add(side[0], [0.0, 0])
 			record[0] += side[1]
 			record[1] += 1
-		durations.append(float(row["duration"]))
+		durations.append(int(row["waves"]))
 		if not row["plan_a"].begins_with("Only") and not row["plan_b"].begins_with("Only"):
-			mixed.append([float(row["duration"]), int(row["waves"])])
+			mixed.append(int(row["waves"]))
 		at_limit += int(float(row["duration"]) >= CrossfireMatch.MAX_TIME)
 		var lead := float(row["base_a_half"]) - float(row["base_b_half"])
 		if absf(lead) > 1.0:
@@ -327,7 +327,7 @@ func _crossfire_plans() -> String:
 			lead_wins += int(row["result"] == ("a" if lead > 0.0 else "b"))
 	durations.sort()
 	mixed.sort()
-	var usual: Array = mixed[mixed.size() / 2]
+	var usual: int = mixed[mixed.size() / 2]
 	var middle := durations.size() / 2
 	var typical := roundi((durations[middle] + durations[durations.size() - 1 - middle]) / 2.0)
 	var plans := points.keys()
@@ -335,9 +335,9 @@ func _crossfire_plans() -> String:
 	var rows := [["Plan", "Win rate"]]
 	for plan in plans:
 		rows.append([PLAN_NAMES.get(plan, plan), _percent(100.0 * points[plan][0] / points[plan][1])])
-	return "%s %d matches per pair of plans.\n\n%s\n\n- **Typical match:** %d min %02d. %s reach the time limit. Between plans that mix ship types: %d min %02d, or %d waves.\n- **The side ahead after 5 waves** wins %s of the time." % [
-		_measured("crossfire_matches"), pair_matches, _table(rows), typical / 60, typical % 60,
-		_percent(100.0 * at_limit / durations.size()), int(usual[0]) / 60, int(usual[0]) % 60, usual[1], _percent(100.0 * lead_wins / with_lead)
+	return "%s %d matches per pair of plans.\n\n%s\n\n- **Typical match:** %d waves. %s reach the longest match. Between plans that mix ship types: %d waves.\n- **The side ahead after 5 waves** wins %s of the time." % [
+		_measured("crossfire_matches"), pair_matches, _table(rows), typical,
+		_percent(100.0 * at_limit / durations.size()), usual, _percent(100.0 * lead_wins / with_lead)
 	]
 
 

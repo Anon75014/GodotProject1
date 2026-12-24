@@ -6,6 +6,7 @@ const CombatSim = preload("res://Scenes/Battle/combat_sim.gd")
 const Placement = preload("res://Scenes/Battle/placement.gd")
 const WeaponShape = preload("res://Scenes/Battle/weapon_shape.gd")
 const ShipView = preload("res://Scenes/Battle/ship_view.gd")
+const BattleBackground = preload("res://Scenes/Battle/battle_background.gd")
 const BattleView = preload("res://Scenes/Battle/battle_view.gd")
 
 const MAX_PLAYER_SHIPS := 4
@@ -21,24 +22,6 @@ const END_DELAY := 1.0
 const TOP_BAR_HEIGHT := 60.0
 const TRAY_HEIGHT := 200.0
 const UI_MARGIN := 16.0
-
-const BACKGROUND_TEXTURES := [
-	"res://Assets/Background/Starfield_background.png",
-	"res://Assets/Background/stars_texture.png",
-	"res://Assets/Background/galaxy.png"
-]
-const NEBULA_TEXTURES := [
-	"res://Assets/Background/dark-nebula_nx.png",
-	"res://Assets/Background/dark-nebula_ny.png",
-	"res://Assets/Background/dark-nebula_nz.png",
-	"res://Assets/Background/dark-nebula_px.png",
-	"res://Assets/Background/dark-nebula_py.png",
-	"res://Assets/Background/dark-nebula_pz.png"
-]
-# Chance of a nebula background; otherwise one of BACKGROUND_TEXTURES.
-const NEBULA_CHANCE := 0.8
-# Backgrounds too bright for the shots to stand out: 1 is unchanged, 0 is black.
-const BACKGROUND_BRIGHTNESS := {"res://Assets/Background/dark-nebula_nz.png": 0.45}
 
 enum Phase { SETUP, COMBAT, RESULT }
 
@@ -84,25 +67,13 @@ func setup(_root_node: Node, _allies_val: int, _enemies_val: int = -1):
 
 
 func _ready() -> void:
-	_randomize_background()
+	if has_node("TextureRect"):
+		BattleBackground.randomize_image($"TextureRect")
 	_build_layout()
 	_create_layers()
 	_build_ui()
 	_set_enemy_fleet(selected_fleet_name)
 	_set_phase(Phase.SETUP)
-
-
-func _randomize_background() -> void:
-	if not has_node("TextureRect"):
-		return
-	var bg: TextureRect = $"TextureRect"
-	var choices = NEBULA_TEXTURES if randf() < NEBULA_CHANCE else BACKGROUND_TEXTURES
-	var path: String = choices.pick_random()
-	var tex = load(path)
-	if tex:
-		bg.texture = tex
-		var brightness: float = BACKGROUND_BRIGHTNESS.get(path, 1.0)
-		bg.self_modulate = Color(brightness, brightness, brightness)
 
 
 func _build_layout() -> void:

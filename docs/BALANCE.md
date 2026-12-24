@@ -98,22 +98,22 @@ Measured on 2026-12-24. 6 matches per pair of plans.
 | Plan | Win rate |
 |---|---|
 | Aggressor | 81% |
+| Adapter | 74% |
 | Even mix of the three ships, never adapts | 74% |
-| Adapter | 73% |
-| Defender | 70% |
+| Defender | 69% |
 | Only Torpedo ships | 40% |
 | Only Railguns | 33% |
 | Only Bulwarks | 29% |
 | Upgrades first (passive ones, before its 5th ship) | 0% |
 
-- **Typical match:** 3 min 14. 0% reach the time limit. Between plans that mix ship types: 5 min 16, or 13 waves.
-- **The side ahead after 5 waves** wins 83% of the time.
+- **Typical match:** 8 waves. 0% reach the longest match. Between plans that mix ship types: 13 waves.
+- **The side ahead after 5 waves** wins 86% of the time.
 <!-- end -->
 
 - **Fill the fleet first.** A plan that buys upgrades before its 5th ship never wins: ships bring both strength and income. The real choice between ships and upgrades only starts with a full fleet.
 - **A single ship type does not work well.**
-- **The four main plans are close to each other,** the Aggressor slightly ahead.
-- **An early lead does not decide a match between good plans.** The figure above includes very unequal ones. Between the four main plans (36 matches), the side ahead after 5 waves wins 46% of the time.
+- **Among the four main plans only,** the even mix wins 78% of its matches, the Aggressor 56%, the Adapter 39% and the Defender 28% (18 matches each). A balanced fleet that never adapts is still a very good plan.
+- **An early lead does not decide a match between good plans.** The figure above includes very unequal ones. Between the four main plans (36 matches), the side ahead after 5 waves wins 58% of the time.
 
 ### What upgrades and Sentries are worth
 
