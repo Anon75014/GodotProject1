@@ -4,7 +4,7 @@ extends SceneTree
 # The exit code is 0 when everything passes, 1 otherwise.
 #
 # Ships are written as in docs/BALANCE.md: type, column, row (B31 = Bulwark, column 3, row 1).
-# When stats are changed on purpose, update the expected results here and in docs/BALANCE.md.
+# When stats are changed on purpose, update the expected results here, then run Simulations/update_docs.gd.
 
 const CombatSim = preload("res://Scenes/Battle/combat_sim.gd")
 const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd")
@@ -15,7 +15,7 @@ const TYPES := {"R": "Railgun", "T": "Torpedo", "B": "Bulwark"}
 const HP_TOLERANCE := 1.0
 
 # Player, enemy, expected HP of each player ship, expected HP of each enemy ship.
-# These are the reference fights of docs/BALANCE.md.
+# Simulations/update_docs.gd copies them to docs/BALANCE.md.
 const REFERENCE_FIGHTS := [
 	["R31", "T31", [80], [0]],
 	["T31", "B31", [45], [0]],

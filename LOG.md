@@ -2,11 +2,19 @@
 
 What was raised, tried, decided and rejected, newest first. Short summaries only.
 
-It starts on 24 December 2026, with Crossfire. Before that, all the work was on a single battle: see the [history in COMBAT.md](docs/COMBAT.md#history-22-and-23-december-2026).
+It starts on 24 December 2026, with Crossfire. Before that, all the work was on a single battle: see the [archive](docs/archive/2026-12-22-single-battle.md).
 
 **Types:** *Playtest* is something noticed while playing. *Request* and *Question* come from the designer. *Decision* is settled. *Rejected* keeps the reason, so that we do not repeat the debate. *Test* is a simulation result.
 
 ## 24 December 2026
+
+### Keeping the documents true
+
+| Area | Type | What was raised | Outcome |
+|---|---|---|---|
+| Documents | Request | The files may slowly stop matching the game. | Each number is written once. Ship stats, prices and results are written into the docs by a script, which can also check them. |
+| Documents | Request | The agent's instructions belong in a file it loads by itself. | Moved from the README to `CLAUDE.md`. |
+| Documents | Request | The combat file carries too much history, and the status should stay on one page. | History moved to `docs/archive`. The status keeps the goal, the playtest table and known problems. |
 
 ### Documents by area, and a leftover ship
 
@@ -40,7 +48,7 @@ It starts on 24 December 2026, with Crossfire. Before that, all the work was on 
 | Crossfire | Rejected | An income of 100 per wave. | Fleets were full after about 6 waves, and base upgrades were useless. It is 75. |
 | Crossfire | Rejected | Bases with 300 HP. | Matches ended in about 3 minutes. They have 400. |
 | Crossfire | Test | Does the balance hold with bigger fleets? | Yes. With 8 ships per side, the 15 fleets win 40 to 59%, and each ship beats the one it counters every time. |
-| Crossfire | Test | Which plans win? | Single-type fleets win 14 to 17%. An even mix that never adapts wins 88%, which is too much. |
+| Crossfire | Test | Which plans win? | Single-type fleets win 14 to 17%. An even mix that never adapts wins 88%, which is too much, but 3 Railguns + 5 Torpedo ships + 2 Bulwarks beat it in 7 of 8 formations. |
 
 ### Crossfire, first version
 

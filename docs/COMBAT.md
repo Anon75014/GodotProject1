@@ -14,29 +14,29 @@ There are three classes, built from three ships. More variety comes from [branch
 | Breaker | Torpedo ship | Fragile hull behind a small shield; torpedoes explode and ignore armor | Shields; cannot fire sideways or behind |
 | Armored | Bulwark | Heavy front armor, a weak long-range gun, and a volley on each side that hits what it passes | Torpedoes; a ship exactly straight ahead only faces the light gun |
 
-These numbers are balanced at 4 ships against 4. Before changing them, change the enemy formations.
+The numbers below are balanced at 4 ships against 4. Before changing them, change the enemy formations.
 
-| | Railgun | Torpedo ship | Bulwark |
+<!-- generated: ships -->
+|  | Railgun | Torpedo ship | Bulwark |
 |---|---|---|---|
-| In one sentence | Shoots hard, from far away, and breaks shields | Behind a shield, launches slow torpedoes that explode and ignore armor | Shrugs off frontal fire and hits what it passes on either side |
-| Beats | Torpedo ship | Bulwark | Railgun |
 | HP | 80 | 45 | 150 |
-| Shield | None | 25, absorbed before HP | None |
-| Speed (units/s) | 80 | 80 | 80 |
-| Targets first | Torpedo ship | Bulwark | Railgun |
-| Front weapon | Railgun | Torpedo | Light gun |
-| Damage | 45 | 75, plus 40 around the target | 5 |
-| Damage to shields | Double | Half | Normal |
-| Reload | 1.4 s | 1.1 s | 1 s |
-| Shape | Cone: 30 degrees either side, 650 long | Circle in front: radius 200, touching the ship, so 400 at most | Line: 100 wide, 900 long |
-| Ignores frontal armor | No | Yes | No |
-| Second weapon | Small gun: 10 damage, 1 s reload | None | Volley: 80 damage, once per enemy passed, ignores armor |
-| Its shape | The rest of a circle of radius 250: sides and rear | | An arc on each side: 30 degrees either side of straight sideways, radius 175, starting at the ship |
+| Shield, absorbed before HP | None | 25 | None |
 | Damage taken from the front | 100% | 100% | 50% |
+| Speed (units/s) | 80 | 80 | 80 |
+| Beats, and targets first | Torpedo ship | Bulwark | Railgun |
+
+| Weapon | Ship | Damage | Against shields | Reload | Ignores frontal armor | Area it covers |
+|---|---|---|---|---|---|---|
+| Railgun | Railgun | 45 | x 2 | 1.4 s | No | Cone ahead: 30 degrees either side, 650 long |
+| Small gun | Railgun | 10 | x 1 | 1 s | No | Sides and rear: a circle of radius 250, without the 30 degrees either side of straight ahead |
+| Torpedo | Torpedo ship | 75, and 40 to other enemies within 120 units | x 0.5 | 1.1 s | Yes | Circle ahead: radius 200, touching the ship, so 400 at most |
+| Light gun | Bulwark | 5 | x 1 | 1 s | No | Line ahead: 100 wide, 900 long |
+| Volley | Bulwark | 80 | x 1 | Once per enemy passed | Yes | An arc on each side: 30 degrees either side of straight sideways, radius 175 |
+<!-- end -->
 
 ### Field
 
-- The field is 750 units wide. The two front lines start **1000 units** apart, or 1400 in Crossfire. Large battles need room, so this distance stays wide. [Decided]
+- The field is 750 units wide. The two front lines start 1000 units apart in Combat Test, and [further apart in Crossfire](CROSSFIRE.md#waves-and-bases). Large battles need room, so this distance stays wide. [Decided]
 - On screen, the player is on the left and flies to the right. In the rules, the player moves up and the enemy moves down.
 - A ship leaves the field when it reaches the opposing side's front line. In Crossfire, it hits the base instead.
 
@@ -65,9 +65,9 @@ A weapon can hit an enemy whose center is inside its shape.
 4. The first shot fires as soon as a target is in range.
 5. The Railgun, small gun and light gun hit instantly in the simulation.
 6. **Torpedoes** travel at 400 units/s and follow their target. If the target is gone, the torpedo explodes at its last position. A torpedo already launched still explodes if its ship dies.
-7. **A torpedo explosion** deals 75 to its target and 40 to every other enemy within 120 units of it. It ignores armor and never hurts allies.
+7. **A torpedo explosion** hurts its target, and less strongly every other enemy close to it. It ignores armor and never hurts allies.
 8. Frontal armor reduces damage until the two ships are level, except from weapons that ignore it.
-9. **A shield** absorbs damage before HP. The hit that breaks it is fully absorbed: nothing carries over to HP. A broken shield does not come back during the battle. Armor does not protect a shield. The Railgun does double damage to shields, torpedoes and their explosions half.
+9. **A shield** absorbs damage before HP. The hit that breaks it is fully absorbed: nothing carries over to HP. A broken shield does not come back during the battle. Armor does not protect a shield. Weapons do more or less damage to shields than to HP, as shown in the table above.
 10. **The crossing volley** triggers when an enemy enters one of its two side arcs. It never hits an enemy exactly straight ahead. Each Bulwark hits each enemy at most once, and can hit several at the same moment, on both sides.
 11. A ship at 0 HP or less is destroyed.
 12. Combat ends when every ship is destroyed or has left the field. It may end early only if no ship can fire again, including behind it, and no torpedo is in flight.
@@ -104,6 +104,7 @@ Notation: `R` Railgun, `T` Torpedo ship, `B` Bulwark, then units from the left a
 
 Bulwarks are always in front. The first three fleets have one ship type, to check that going all in is never too strong.
 
+<!-- generated: enemy fleets -->
 | Fleet | Formation | Example solution |
 |---|---|---|
 | 4 Railguns | R75:0 R375:0 R675:0 R375:110 | B150:0 B350:0 B550:0 R350:100 |
@@ -114,6 +115,7 @@ Bulwarks are always in front. The first three fleets have one ship type, to chec
 | 1 Bulwark + 3 Railguns behind | B375:0 R225:110 R375:110 R525:110 | B75:50 B300:50 B525:50 B475:150 |
 | 2 Torpedo ships + 2 Railguns behind | T300:0 T450:0 R150:110 R600:110 | B700:50 R100:175 R275:175 R450:175 |
 | 2 Bulwarks + 1 Railgun + 1 Torpedo ship behind | B225:0 B525:0 R300:110 T450:110 | B300:0 T125:125 R325:125 T525:125 |
+<!-- end -->
 
 The example solutions destroy every enemy, sometimes losing a ship.
 
@@ -212,7 +214,7 @@ The names and effects below are [Proposed].
 | Branch | Problem | Possible fix |
 |---|---|---|
 | Lancer | The hit that breaks a shield does nothing more, so a Torpedo ship's small shield would absorb the whole huge shot. The Lancer could then lose to the ship it should beat. | Its leftover damage passes through a broken shield |
-| Siege | A Torpedo ship needs two torpedoes to destroy a Bulwark, and one giant torpedo leaves no second chance. | One hit must be enough to destroy a base Bulwark (150 HP) |
+| Siege | A Torpedo ship needs two torpedoes to destroy a Bulwark, and one giant torpedo leaves no second chance. | One hit must be enough to destroy a base Bulwark |
 | Carrier | Railguns fire at Torpedo ships first, even past closer targets, so they would ignore the drones. | Drones count as Torpedo ships when enemies choose a target |
 | Guardian | Any shield fully absorbs the hit that breaks it, so even a tiny one cancels a whole Railgun shot or torpedo. | Limit how many ships it protects, not only the size of the shield |
 | Guardian | Torpedo ships already have a shield. | Decide whether the two add up |
@@ -259,69 +261,3 @@ Before a fight, the crew evacuates a ship and leaves it on autopilot, ready to b
 - How many active weapons per fight, and how strong?
 - Is the aftermath phase fun enough to deserve its own ships?
 - How strong must the Veteran be to compete with the two subclasses?
-
-## History: 22 and 23 December 2026
-
-These two days were spent on a single battle. Later changes are in [LOG.md](../LOG.md).
-
-### Changes
-
-All of these steps are built, except step 3, which step 7 replaced.
-
-| Step | Change |
-|---|---|
-| 1. Pace | Speeds 35 / 45 / 40 become 70 / 90 / 80. Railgun and Torpedo reloads go from 3 s to 1.5 s. |
-| 1b. Same speed | Every ship moves at 80. |
-| 2. Bulwark | Gains the light front gun. Its volley also hits enemies in its own lane. |
-| 3. Rear guns | All ships gain the rear gun. |
-| 4. Torpedoes | Range 300 becomes 500. Torpedoes take time to arrive and explode. Torpedo ship HP goes from 90 to 45. |
-| 5. Placement | Free positions replace columns and rows. No stat changes. |
-| 6. Feedback | HP arc and damage numbers. Display only. |
-| 7. Weapon shapes | Each weapon gets its own shape, as in the table above. Replaces step 3. |
-| 8. Shields | Torpedo ships get a shield of 60. Railguns do double damage to shields, torpedoes half. Torpedo range goes from 500 to 400 and reload from 1.5 to 2 s. Bulwark HP goes from 200 to 150. |
-| 9. Torpedo timing | Torpedo reload goes from 2 to 1.25 s, and the Bulwark's side arcs from 45 to 30 degrees. |
-| 10. Lighter torpedoes | Torpedo damage goes from 100 to 75 and Railgun HP from 70 to 80. A Railgun survives one torpedo, and two still destroy a Bulwark. |
-| 11. Volley blind spot | The Bulwark's side arcs start at the ship instead of 50 units away, so the volley also hits enemies almost straight ahead. |
-| 12. Faster Railguns | Railgun reload goes from 1.5 to 1.4 s and its cone from 25 to 30 degrees either side. 1.25 s and 35 degrees were too strong. |
-| 13. Weaker shield | The Torpedo ship's shield goes from 60 to 25. A Railgun still needs two shots, but small guns now break the shield quickly. |
-| 14. Faster torpedoes | Torpedo reload goes from 1.25 to 1.1 s. |
-
-**Why 45 HP in step 4:** with 90 HP and a range of 500, a Torpedo ship launches before the Railgun's second shot, and both die. At 45 HP, one Railgun shot kills it before it is in range.
-
-**Why a shield in step 8:** once Railguns aimed at Torpedo ships first, one shot was enough to remove each of them. Now the first shot breaks the shield and the second destroys the ship. Head-on, the second shot came at 410 units (425 since step 12), before the torpedo range of 400.
-
-**Why step 9:** with a 2 s reload, the second torpedo left when the ships were 80 units apart, after the volley could fire. Now two torpedoes land first, and destroy a Bulwark up to 125 units sideways.
-
-### Playtests
-
-| Date | What was noticed | What changed |
-|---|---|---|
-| 22 Dec | Very slow start: the fleets approach and nothing happens. Torpedoes lack range and impact | Steps 1 to 6 |
-| 23 Dec | The Bulwark's front gun is too strong against Torpedo ships. The end drags a bit | Front gun damage from 8 back to 5, end delay of 1 s |
-| 23 Dec | Bulwarks reach close range before Torpedo ships can kill them | Step 9 |
-| 23 Dec | The volley looks like it only fires on one side | Display only: it is now drawn on both sides, over the area it hits |
-| 23 Dec | Bulwarks rarely wipe out fleets, even those made mostly of Railguns | Step 11. Two thirds of the surviving Railguns were in the blind spot |
-| 23 Dec | Railguns struggle against Torpedo ships | Step 12, first with a 1.25 s reload and a 35 degree cone |
-| 23 Dec | Railguns are now too strong and wipe out too much | Reload up to 1.4 s, cone down to 30 degrees |
-| 23 Dec | 4 Torpedo ships win too often for a fleet of a single type | Step 13 |
-| 23 Dec | With the weaker shield, Bulwarks are a bit too strong | Step 14 |
-
-### Decisions and rejected ideas
-
-| Date | Topic | Outcome |
-|---|---|---|
-| 22 Dec | Ships | The Bulwark and the Broadsider merge into one ship. The Torpedo ship is added as its counter |
-| 22 Dec | Slow start | Faster ships and reloads, not a shorter starting gap, so that large battles are not crowded |
-| 22 Dec | Placement | Free placement replaces a grid with 3 rows |
-| 22 Dec | Speed | All ships move at the same speed and keep their formation |
-| 22 Dec | Balancing | Simulations without graphics are a goal of the prototype |
-| 22 Dec | Screen | Portrait, 540 x 1200, for phones. Dropped on 24 December for a computer screen |
-| 22 Dec | Pulsar | Now part of the Bulwark, which clears swarms up close |
-| 23 Dec | Targets | Each ship fires first at the type it counters, so that a Bulwark in front does not absorb every shot |
-| 23 Dec | Rear guns for every ship | Rejected: each weapon gets its own shape instead |
-| 23 Dec | Balance goals | Every fleet between 30 and 70%, single-type fleets at the bottom, with hard counters |
-| 23 Dec | Simulated formations | Formations a player is likely to try, not the old grid or random positions |
-| 23 Dec | Results | Wipeouts, clear, close and pyrrhic wins are counted apart |
-| 23 Dec | Enemy fleets | Eight new ones, named after their ships, three of them with a single ship type |
-| 23 Dec | Lower Bulwark HP | Rejected: two torpedoes would still be needed. Torpedoes fire faster instead |
-| 23 Dec | The three ships | They look balanced |

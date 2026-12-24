@@ -11,7 +11,7 @@ Main influences: Mechabellum (placement, counters), Direct Strike (waves and bas
 | | Crossfire | Roguelite run | Combat Test |
 |---|---|---|---|
 | State | **Main focus**, playable and fun | On hold, not built | Playable, used for balancing |
-| One game | One match, with a new wave every 20 s | A series of separate fights | One fight |
+| One game | One match, with a new wave at a fixed interval | A series of separate fights | One fight |
 | Your fleet | The whole fleet launches again with each wave | Damage and losses carry over | Up to 4 ships, free |
 | Between fights | Buy ships while the battle runs | Repair, recruit or upgrade, then choose the next fight | Retry with the same formation |
 | Ships that cross | Damage the enemy base | Escape, and may return later | Leave the field |
@@ -25,14 +25,16 @@ All modes share the ships, the combat rules and free placement. The two main mod
 
 | File | What it holds |
 |---|---|
-| [STATUS.md](STATUS.md) | One page: where each area stands, known problems, what is next |
+| [STATUS.md](STATUS.md) | One page: the current goal, the playtest table and known problems |
 | [LOG.md](LOG.md) | What was raised, tried, decided and rejected, newest first |
 | [docs/COMBAT.md](docs/COMBAT.md) | A single battle: ships, weapons, placement, rules, visuals, branches |
 | [docs/BALANCE.md](docs/BALANCE.md) | Targets, simulations, latest results, reference fights |
 | [docs/CROSSFIRE.md](docs/CROSSFIRE.md) | Waves, bases, scrap, shop, fog of war, opponents |
 | [docs/ROGUELITE.md](docs/ROGUELITE.md) | Run structure, escaped enemies, levels and repairs |
+| [docs/archive](docs/archive) | Finished work, kept for reference only |
+| [CLAUDE.md](CLAUDE.md) | Instructions for the coding agent |
 
-The four files in `docs` have the same three parts:
+The four area files in `docs` have the same three parts:
 
 - **Built now:** what the game does today. It must match the code.
 - **Next:** what to build or test next.
@@ -77,18 +79,9 @@ Run them from the project folder, with `godot --headless --path . --script` foll
 | `res://Tests/crossfire_tests.gd` | Tests the Crossfire rules | 10 s |
 | `res://Simulations/run_simulation.gd` | Every fleet of 4 against every other one | 30 s |
 | `res://Simulations/run_simulation.gd -- --fleets` | Likely formations against the eight enemy fleets | |
-| `res://Simulations/run_crossfire.gd` | Scripted plans play Crossfire against each other | 45 s |
-| `res://Simulations/run_crossfire.gd -- --fleets` | Balance with 8 ships per side | |
+| `res://Simulations/run_crossfire.gd` | Scripted plans play Crossfire against each other | 1 min |
+| `res://Simulations/run_crossfire.gd -- --fleets` | Balance with 8 ships per side | 35 s |
+| `res://Simulations/update_docs.gd` | Writes ship stats, prices and results into the docs | 1 s |
+| `res://Simulations/update_docs.gd -- --check` | Only says which of these tables are out of date | 1 s |
 
 To watch one battle against each enemy fleet, run `res://Tests/watch_battles.gd` without `--headless`.
-
-## Instructions for the coding agent
-
-- Before starting, read this file, `STATUS.md` and the file of the area you work on.
-- Build only what is under **Next**. If a rule is missing or unclear, ask.
-- Work on one item at a time, then stop so it can be tested.
-- After a change to combat rules or ship stats, run both test scripts. If a result changes on purpose, update the script and `docs/BALANCE.md`.
-- After each change, update **Built now**, `STATUS.md` and `LOG.md`. No approval needed.
-- **Ask before changing** anything under **Next**, or any point marked [Decided].
-- In the log, summarize in one or two short sentences: what was raised, what was done, and why. Include rejected ideas.
-- Describe each thing in one file only, and link to it from the others.

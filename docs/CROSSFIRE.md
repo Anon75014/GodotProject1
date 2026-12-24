@@ -14,23 +14,37 @@ Both sides play by exactly the same rules.
 
 Combat rules and ship stats are the same as in Combat Test, except for these:
 
-1. Each side has a base with **400 HP**, standing just in front of its spawn area. The two front lines are **1400 units** apart instead of 1000, to make room for the bases. Fights are the same, 2.5 s later.
-2. The whole fleet launches at the start, then again every **20 s**, with full HP and shield.
-3. A ship that reaches the enemy base hits it once and leaves the field. The enemy base is 100 units in front of the enemy's front line.
-4. Base damage is **10 x the share of HP the ship has left**. A Railgun with 40 of its 80 HP deals 5. Shields do not count.
-5. The match ends when a base reaches 0 HP. If both do in the same step, it is a draw. After 8 minutes, the base with more HP wins.
+1. Each side has a base, standing just in front of its spawn area. The front lines are further apart than in Combat Test, to make room for the bases. Fights are the same, only a little later.
+2. The whole fleet launches at the start, then again with every wave, with full HP and shield.
+3. A ship that reaches the enemy base hits it once and leaves the field.
+4. Damage to a base is multiplied by the share of HP the ship has left: a ship with half its HP does half the damage. Shields do not count.
+5. The match ends when a base reaches 0 HP. If both do in the same step, it is a draw. If the match reaches its longest duration, the base with more HP wins.
+
+<!-- generated: match -->
+| Rule | Value |
+|---|---|
+| Base HP | 400 |
+| Time between waves | 20 s |
+| Damage to a base by a ship with full HP | 10 |
+| Longest match | 8 min |
+| Distance between the two front lines | 1400 units (Combat Test: 1000) |
+| Distance from a base to the front line behind it | 100 units |
+| Distance from the enemy front line at which a ship scouts | 500 units |
+<!-- end -->
 
 ### Scrap and shop
 
+<!-- generated: prices -->
 | Rule | Value |
 |---|---|
 | Starting scrap | 400 |
 | Income, each time a wave launches | 75 |
 | Any ship | 100 |
-| Base upgrade | 100, for +25 income per wave. No limit. |
+| Base upgrade | 100, for +25 income per wave. No limit |
 | Selling a ship that has fought | 70 |
 | Selling a ship bought since the last wave | 100, so that a mistake costs nothing |
 | Largest fleet | 10 ships |
+<!-- end -->
 
 - Everything can be done at any time, also during a pause. It applies from the next wave.
 - Moving a ship is free.
@@ -40,7 +54,7 @@ Combat rules and ship stats are the same as in Combat Test, except for these:
 
 - The enemy's next wave is hidden, including the first one.
 - Every ship is visible once it has launched, so each side always knows the opponent's last wave.
-- When one of its ships comes within 500 units of the enemy's front line, a side sees the enemy's next wave, until it launches. This happens 11 to 14 s after a launch and leaves 6 to 9 s to react.
+- When one of its ships gets close enough to the enemy's front line, a side sees the enemy's next wave, until it launches. This happens 11 to 14 s after a launch and leaves 6 to 9 s to react.
 - The enemy base and its surroundings are hidden, unless one of the player's ships is that close. Its HP is always shown.
 
 ### Opponents
@@ -75,12 +89,12 @@ Scripted, in `Scenes/Battle/crossfire_ai.gd`. They follow the same rules and the
 - A ship hits the base once, then is gone. If ships stayed there and kept firing, advantages would pile up again. [Proposed]
 - Both sides earn scrap over time and buy ships while the battle runs. The base can be upgraded to earn more. [Decided]
 - Ships can be sold for part of their price. [Decided]
-- Fleets are bigger than in Combat Test, up to 10 ships. [Decided in principle]
+- Fleets are bigger than in Combat Test. [Decided in principle]
 - The enemy's next wave is hidden. Ships that get through reveal it. [Decided]
 - The enemy base is hidden unless a player ship is close. [Decided]
 - The fleet is prepared in its own area, separate from the combat area. [Decided]
 - The opponent is scripted at first, with the same rules and information as the player. [Decided in principle]
-- One match lasts 4 to 5 minutes, 8 at most. [To test]
+- One match lasts 4 to 5 minutes. [To test]
 
 **Why a wave every 20 s.** The time between waves decides what kind of game it is:
 
@@ -116,6 +130,6 @@ In this order:
 
 **Open questions**
 
-- What is scrap for once a fleet has 10 ships? Ship upgrades are the first answer to try.
+- What is scrap for once a fleet is full? Ship upgrades are the first answer to try.
 - Do ships gain levels and branches here, or are branches bought?
 - Is the [kamikaze](COMBAT.md#kamikaze) useful here, when ships come back with every wave?

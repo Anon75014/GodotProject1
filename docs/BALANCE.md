@@ -16,6 +16,8 @@ Simulation finds broken numbers. It does not tell us whether a fight is fun or r
 
 ### How we measure
 
+Tables between `generated` comments are written by `Simulations/update_docs.gd`, from the code and the latest results. Do not edit them by hand.
+
 Simulations run in Godot without graphics, with the same combat code and ship data as the game. The commands are in the [README](../README.md#commands). Results are CSV files in `Simulations/results`, which are not committed. `Simulations/analysis.ipynb` draws three charts from them: the triangle, the win matrix, and whether placement matters.
 
 Every fleet of 4 ships fights every other one. The side that loses fewer ships wins, and a draw counts as half a win. This definition is only for balancing; what the player calls winning depends on the mode. The formations are ones a player is likely to try, not purely random ones:
@@ -28,65 +30,74 @@ Every fleet of 4 ships fights every other one. The side that loses fewer ships w
 
 ### Results: one ship type against another
 
-Measured on 23 December 2026 with the current ship stats. Each number is the win rate of the fleet on the left.
+400 battles per pair. Each number is the win rate of the fleet on the left.
 
-400 battles per pair. Target: 90% or more against the type it counters.
+<!-- generated: triangle -->
+Measured on 2026-12-24.
 
 | Your fleet | Against 4 Railguns | Against 4 Torpedo ships | Against 4 Bulwarks |
 |---|---|---|---|
 | 4 Railguns | 50% | 99% | 2% |
 | 4 Torpedo ships | 1% | 50% | 99% |
 | 4 Bulwarks | 98% | 1% | 50% |
-
-- On target: every type clearly beats the one it should.
+<!-- end -->
 
 ### Results: average win rates
 
 Against the 14 other ship combinations, with 100 battles per pair. Fleets of a single ship type are in bold. The win rate is all wins plus half of the draws.
 
+<!-- generated: fleets -->
+Measured on 2026-12-24.
+
 | Rank | Your fleet | Win rate | Wipeout | Clear | Close | Pyrrhic | Draw |
 |---|---|---|---|---|---|---|---|
-| 1 | 3 Railguns + 1 Bulwark | **59%** | 10% | 18% | 10% | 11% | 17% |
+| 1 | 3 Railguns + 1 Bulwark | **59%** | 11% | 19% | 10% | 11% | 17% |
 | 2 | 2 Railguns + 2 Bulwarks | **57%** | 7% | 18% | 12% | 8% | 23% |
 | 3 | 2 Railguns + 1 Torpedo ship + 1 Bulwark | **55%** | 2% | 13% | 8% | 18% | 27% |
 | 4 | 1 Railgun + 2 Torpedo ships + 1 Bulwark | **55%** | 1% | 9% | 8% | 21% | 32% |
-| 5 | 3 Torpedo ships + 1 Bulwark | **50%** | 5% | 8% | 5% | 18% | 26% |
+| 5 | 3 Torpedo ships + 1 Bulwark | **50%** | 5% | 9% | 5% | 18% | 26% |
 | 6 | 1 Railgun + 3 Torpedo ships | **49%** | 4% | 9% | 6% | 18% | 23% |
 | 7 | 2 Torpedo ships + 2 Bulwarks | **49%** | 2% | 8% | 7% | 19% | 27% |
 | 8 | 1 Railgun + 3 Bulwarks | **49%** | 8% | 13% | 11% | 6% | 22% |
-| 9 | **4 Torpedo ships** | **48%** | 6% | 9% | 4% | 20% | 20% |
+| 9 | **4 Torpedo ships** | **49%** | 6% | 9% | 4% | 20% | 20% |
 | 10 | 2 Railguns + 2 Torpedo ships | **48%** | 2% | 12% | 8% | 15% | 23% |
 | 11 | 1 Railgun + 1 Torpedo ship + 2 Bulwarks | **48%** | 3% | 10% | 10% | 11% | 28% |
 | 12 | **4 Bulwarks** | **47%** | 6% | 14% | 11% | 7% | 18% |
-| 13 | 3 Railguns + 1 Torpedo ship | **46%** | 6% | 10% | 6% | 15% | 18% |
-| 14 | **4 Railguns** | **46%** | 11% | 13% | 4% | 12% | 13% |
+| 13 | 3 Railguns + 1 Torpedo ship | **46%** | 6% | 10% | 6% | 15% | 19% |
+| 14 | **4 Railguns** | **46%** | 11% | 13% | 4% | 11% | 13% |
 | 15 | 1 Torpedo ship + 3 Bulwarks | **43%** | 5% | 9% | 9% | 9% | 24% |
+<!-- end -->
 
 - **Wipeout:** all 4 enemies destroyed, at most 1 ship lost. **Clear:** at least 2 more destroyed than lost. **Close:** 1 more. **Pyrrhic:** a win that cost 2 or 3 ships.
-- **Every fleet is in the target range,** and single-type fleets all win less than half of their battles.
-- **Railguns with Bulwarks are still the strongest mix,** at 59%. The three best fleets all have both.
-- **The weakest fleets are close to each other:** 3 Railguns + 1 Torpedo ship, 4 Railguns and 1 Torpedo ship + 3 Bulwarks, at 43 to 46%.
-- **Wipeouts:** at most 11% of the battles of any fleet. Most often, some ships cross the field alive.
+- **Every fleet is in the target range.** The three single-type fleets all win less than half of their battles, but some mixed fleets are weaker.
+- **Railguns with Bulwarks are the strongest mix.** The three best fleets all have both.
+- **Wipeouts are rare.** Most often, some ships cross the field alive.
 
 ### Results: does placement matter between mixed fleets?
 
+<!-- generated: placement -->
+Measured on 2026-12-24.
+
 | How often the favorite wins | Matchups, out of 66 |
 |---|---|
-| 50 to 65% (open) | 24 |
-| 65 to 80% (advantage) | 24 |
-| 80 to 90% (hard) | 11 |
-| 90 to 100% (almost decided) | 7 |
+| 50 to 65% (open) | 24 (36%) |
+| 65 to 80% (advantage) | 24 (36%) |
+| 80 to 90% (hard) | 11 (17%) |
+| 90 to 100% (almost decided) | 7 (11%) |
+<!-- end -->
 
-- 11% of the matchups are almost decided before the battle starts.
-- Most of these are Railguns with Bulwarks against a mixed fleet that has no Bulwark. For example, 3 Railguns + 1 Bulwark beat 1 Railgun + 3 Torpedo ships 95% of the time.
+Most of the almost decided matchups are Railguns with Bulwarks against a mixed fleet that has no Bulwark.
 
 ### Crossfire results
 
-Measured on 24 December 2026. The opponents and five simple plans play each other. Win rate against the 7 other plans, 6 matches per pair:
+The opponents and five simple plans play each other. Each number is the win rate against the 7 other plans.
+
+<!-- generated: crossfire plans -->
+Measured on 2026-12-24. 6 matches per pair of plans.
 
 | Plan | Win rate |
 |---|---|
-| Even mix of the three ships, never adapts | **88%** |
+| Even mix of the three ships, never adapts | 88% |
 | Adapter | 71% |
 | Builder | 69% |
 | Aggressor | 67% |
@@ -95,12 +106,19 @@ Measured on 24 December 2026. The opponents and five simple plans play each othe
 | Only Bulwarks | 14% |
 | Only Railguns | 14% |
 
-- **A single ship type no longer works,** and both investing early and buying only ships are playable.
-- **The even mix is too good against these opponents,** but it can be beaten: 3 Railguns + 5 Torpedo ships + 2 Bulwarks beat 3 + 3 + 4 in 7 of 8 formations.
-- **Typical match:** 4 min 38. 17% reach the 8-minute limit.
-- **The side ahead after 5 waves wins 61% of the time,** so a bad start can be recovered.
-- **With 8 ships per side, the balance holds:** the 15 fleets win 40 to 59% on average, and each ship type beats the one it counters every time.
-- **Both fleets reach 10 ships before the end.** After that, scrap only pays for replacements. Ship upgrades should fix this.
+- **Typical match:** 4 min 38. 17% reach the time limit.
+- **The side ahead after 5 waves** wins 61% of the time.
+<!-- end -->
+
+- **A single ship type does not work,** and both investing early and buying only ships are playable.
+- **The even mix is too good against these opponents,** but a fleet built against it usually wins.
+- **Both fleets are full before the end.** After that, scrap only pays for replacements. Ship upgrades should fix this.
+
+**With 8 ships per side,** the balance holds:
+
+<!-- generated: crossfire fleets -->
+Measured on 2026-12-24. The 15 fleets win 40% to 59% of their battles. Railguns beat Torpedo ships 100% of the time, Torpedo ships beat Bulwarks 100% of the time, Bulwarks beat Railguns 100% of the time.
+<!-- end -->
 
 ### Reference fights
 
@@ -110,6 +128,7 @@ Ships are written as column and row of a **former grid**: `B31` is a Bulwark in 
 
 HP is listed in the order of the ships, and rounded; 0 means destroyed.
 
+<!-- generated: reference fights -->
 | Player | Enemy | HP left: player / enemy |
 |---|---|---|
 | R31 | T31 | 80 / 0 |
@@ -123,6 +142,7 @@ HP is listed in the order of the ships, and rounded; 0 means destroyed.
 | B31 T32 | R21 R41 | 95, 0 / 0, 0 |
 | T21 T31 | R21 R41 | 0, 0 / 80, 80 |
 | T21 T31 | R31 | 45, 0 / 0 |
+<!-- end -->
 
 Four more tests check that the shot that breaks a shield does not touch HP, that a Torpedo ship destroys a Bulwark before its volley, that one volley hits both sides, and that it only misses a Railgun exactly straight ahead.
 
@@ -133,7 +153,7 @@ The fleet matrix in `Simulations/analysis.ipynb` is a good way to find broken nu
 | Limit | What it means for us |
 |---|---|
 | **It looks at one matchup at a time.** A unit that beats many others alone is not always the best in a real army. | Our matrix compares whole fleets, so it already includes some teamwork. A real run or match still asks for more: one fleet must face several different enemies. |
-| **Beating a counter is not the same as being strong.** | 4 Railguns beat 4 Torpedo ships 99% of the time, but win only 46% on average. Read whole rows, not single cells. |
+| **Beating a counter is not the same as being strong.** | A single-type fleet crushes the fleet it counters, but wins less than half of its battles on average. Read whole rows, not single cells. |
 | **It ignores speed.** Winning slowly can be much worse than winning fast. | Ships cross once, so time matters even more. Also report how long the winner needs. |
 | **It mixes killing and holding.** Some ships are useful because they absorb shots, not because they destroy enemies. | Report damage dealt and damage taken for each ship type, separately. |
 | **It needs equal costs.** Their table matches armies of similar cost. | Every ship counts as one for now. Once ships have prices, compare fleets of equal price, not equal size. |
@@ -191,7 +211,7 @@ Targets, proposed and not confirmed:
 
 ### Large battles
 
-With 8 ships per side, the triangle and the 30 to 70% range hold. Still to check, with up to about 10 ships per side:
+With 8 ships per side, the [balance holds](#crossfire-results). Still to check, with up to about 10 ships per side:
 
 - whether battles stay readable, and whether placing 10 ships is fun or a chore
 - whether single battles need new, larger enemy fleets
