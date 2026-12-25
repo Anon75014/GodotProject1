@@ -141,6 +141,58 @@ Measured on 2026-12-24. 80 waves per row.
 - **Active upgrades are very strong for their price,** above all Big torpedoes. Their price then rose from 50 to 75, so two of them take almost the whole income of a full fleet.
 - **Sentries protect the base** but do not help the fleet attack. One loses about half its HP in a full wave.
 
+### Shorter skirmishes: income and active weapons
+
+A test of proposed rules, **not in the game yet**: a base of 250 HP, a fleet limit of 2, 3, 4, 6, 8, then 10 ships, 300 starting scrap, and an income that rises with each wave and does not depend on ships. Only the player's side has active weapons, at most 2 per wave. Nobody has passive upgrades. Measured on 2026-12-25 with `Simulations/run_skirmish.gd`: 54 to 72 matches per row, so differences under about 10 points mean nothing.
+
+**Income,** with active weapons at 100 bought only with scrap that no ship needs:
+
+| Income after the first fight, then more each wave | Ships in waves 1 to 7 | Active weapons in waves 1 to 6, in total | Waves | Waves with 10 ships | Win rate |
+|---|---|---|---|---|---|
+| 100 +20, no active weapons | 2, 3, 4, 6, 8, 10, 10 | 0 | 10 | 5 | 52% |
+| 100 +20 | 2, 3, 4, 6, 8, 10, 10 | 0 | 9 | 4 | 87% |
+| 120 +20 | 2, 3, 4, 6, 8, 10, 10 | 1 | 9 | 4 | 84% |
+| 140 +20 | 2, 3, 4, 6, 8, 10, 10 | 1.8 | 9 | 4 | 93% |
+| **160 +10** | 2, 3, 4, 6, 8, 10, 10 | 1.8 | 9.5 | 4.5 | 79% |
+| 180, fixed | 2, 3, 4, 6, 8, 10, 10 | 1.8 | 10 | 5 | 76% |
+
+- **A fight lasts about 19 s,** so a match has about 3 minutes of fighting. With 200 base HP it lasts 8 waves, 3 of them with 10 ships.
+- **100 +20 pays for the ships and nothing else** until the 7th wave: any earlier active weapon delays a ship.
+
+**Price,** with an income of 160 +10:
+
+| Price | Per wave, waves 1 to 3 | Per wave, waves 4 to 6 | Per wave, from wave 7 | Scrap left at the end | Win rate |
+|---|---|---|---|---|---|
+| 50 | 1.3 | 0.0 | 2.0 | 505 | 96% |
+| 75 | 0.7 | 0.0 | 2.0 | 335 | 92% |
+| 100 | 0.6 | 0.0 | 2.0 | 135 | 81% |
+| 125 | 0.3 | 0.0 | 1.9 | 100 | 88% |
+| 150 | 0.3 | 0.0 | 1.6 | 50 | 95% |
+| 200 | 0.3 | 0.0 | 1.1 | 100 | 77% |
+| Beam 100, torpedo 150, shield 75 | 0.6 | 0.0 | 2.0 | 130 | 94% |
+| The same, buying only torpedoes | 0.3 | 0.0 | 1.6 | 50 | 94% |
+| Beam 75, torpedo 100, shield 50, and double for the second in a wave | 1.0 | 0.0 | 2.0 | 125 | 93% |
+| The same, buying only torpedoes | 0.5 | 0.0 | 1.6 | 95 | 100% |
+
+- **Waves 4 to 6 have almost no active weapons at any price,** because two new ships take the whole income.
+- **With a full fleet, the limit of 2 per wave matters more than the price,** up to about 125.
+
+**One wave between equal fleets,** 100 waves per number (64 to 70 for a weapon with 2 ships). Each number is the change in base damage dealt minus damage taken:
+
+| Ships on each side | One ship less | Piercing beam | Big torpedo | Shield wave |
+|---|---|---|---|---|
+| 2 | -25 | +7 | +4 | +3 |
+| 3 | -21 | +7 | +8 | +6 |
+| 4 | -25 | +7 | +15 | +7 |
+| 6 | -24 | +11 | +25 | +7 |
+| 8 | -28 | +14 | +24 | +10 |
+| 10 | -29 | +15 | +25 | +13 |
+
+- **A ship is worth more than an active weapon in small fleets,** and it comes back every wave. Buying one weapon before the ships in every wave wins 0% of matches at 100 scrap, and 68% at 50.
+- **From 6 ships, a Big torpedo is worth about one ship** and about twice the other two weapons, so it should cost more.
+
+**Limits of this test:** the simulated player never saves for a campaign, places ships like the scripted opponents and fires as soon as two ships are in reach. The opponents have little to spend their late scrap on, which raises the player's win rate.
+
 ### Large fleets
 
 **With 8 ships per side,** the balance holds:

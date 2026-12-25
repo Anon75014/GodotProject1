@@ -6,6 +6,16 @@ It starts on 24 December 2026, with Crossfire. Before that, all the work was on 
 
 **Types:** *Playtest* is something noticed while playing. *Request* and *Question* come from the designer. *Decision* is settled. *Rejected* keeps the reason, so that we do not repeat the debate. *Test* is a simulation result.
 
+## 25 December 2026
+
+### Shorter skirmishes, on paper
+
+| Area | Type | What was raised | Outcome |
+|---|---|---|---|
+| Crossfire | Request | Simulate an income that rises each wave, a growing fleet limit (2, 3, 4, 6, 8, 10), a base around 250 HP and several prices of active weapons, for the player only. | Simulated with a new script. The game itself has not changed. |
+| Crossfire | Test | Income. | 100 scrap +20 per wave pays for the ships and nothing else until wave 7. 160 +10 leaves room for about two weapons before the fleet is full. Matches last 9 or 10 waves, 4 or 5 of them with 10 ships. |
+| Crossfire | Test | Price of active weapons. | With a full fleet, the player buys two per wave at almost any price up to 125. Proposed: Piercing beam 75, Big torpedo 100, Shield wave 50, and double for the second one in a wave. See [the results](docs/BALANCE.md#shorter-skirmishes-income-and-active-weapons). |
+
 ## 24 December 2026
 
 ### Different bases

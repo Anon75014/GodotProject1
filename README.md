@@ -82,6 +82,7 @@ Run them from the project folder, with `godot --headless --path . --script` foll
 | `res://Simulations/run_crossfire.gd` | Scripted plans play Crossfire against each other | 2 min |
 | `res://Simulations/run_crossfire.gd -- --upgrades` | What each upgrade and Sentry is worth in one wave | 40 s |
 | `res://Simulations/run_crossfire.gd -- --fleets` | Balance with 8 ships per side | 35 s |
+| `res://Simulations/run_skirmish.gd -- --set=income` | Proposed skirmish rules: also `--set=costs`, `types` or `second`, and `--worth` | 1 to 4 min |
 | `res://Simulations/update_docs.gd` | Writes ship stats, prices and results into the docs | 1 s |
 | `res://Simulations/update_docs.gd -- --check` | Only says which of these tables are out of date | 1 s |
 
