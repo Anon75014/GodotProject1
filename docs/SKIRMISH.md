@@ -184,7 +184,8 @@ Aggressor, Defender and Adapter never move ships, and place new ones without loo
 In this order:
 
 1. **Playtest** skirmishes without a fleet limit. The table and the questions are in [STATUS.md](../STATUS.md#skirmish-playtest).
-2. **Trained opponent,** once the rules stop changing. It must beat the scripted ones. [Decided in principle]
+2. **Skirmish test becomes the first skirmish of the game,** with a hard limit of 8 ships. [Decided]
+3. **Trained opponent,** once the rules stop changing. It must beat the scripted ones. [Decided in principle]
 
 ## Later and ideas
 
@@ -197,6 +198,8 @@ In this order:
 ### After this playtest
 
 - **New active weapons.** [Decided in principle]
+- **Bulwark push:** moves enemies sideways. The designer likes it, for later. [Idea]
+- **One-time scan** of the enemy's planned fleet. The designer likes it, for later. [Idea]
 - **Hard AI:** rearranges its whole fleet based on the player's last wave. [Proposed]
 - **A larger map as fleets grow,** with ships that look smaller. To try in Battle test first. [Idea]
 

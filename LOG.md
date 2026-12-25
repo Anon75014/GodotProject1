@@ -8,6 +8,17 @@ It starts on 24 December 2026, with Crossfire, the former name of the skirmish. 
 
 ## 25 December 2026
 
+### The ring map comes next, with a world around it
+
+| Area | Type | What was raised | Outcome |
+|---|---|---|---|
+| Campaign | Request | Build the ring map for Campaign test, from an approved visual reference. | Recorded in [CAMPAIGN.md](docs/CAMPAIGN.md#next), with a plan in 3 steps. Not started. It replaces the idea of testing three skirmishes in a row without a map. |
+| Campaign | Decision | Scrap is the only resource. Research is instant, done at the main building and chosen by the player. | Recorded. It replaces the choice of one upgrade out of three after a win. Conquering a faction does not unlock its technology. |
+| Campaign | Decision | Lore: colony ships, disputes settled by machines only, and 8 factions that are language spheres. | Recorded in its own section. It replaces the idea of countries at war. |
+| Skirmish | Decision | Skirmish test is the first skirmish of the game, with a hard limit of 8 ships. | Recorded, not built. This one is fixed, unlike the limit of each wave, which was removed because it felt annoying. |
+| Battle | Decision | Battle test should be a screen like the skirmish, with unlimited scrap and all technologies. | Recorded, not built. |
+| Skirmish | Request | A Bulwark push, and a one-time scan of the enemy's planned fleet. | Liked, kept for later. |
+
 ### No more fleet limit, one set of names, and a plan for the campaign
 
 | Area | Type | What was raised | Outcome |

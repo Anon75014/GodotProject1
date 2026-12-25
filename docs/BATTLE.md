@@ -183,7 +183,7 @@ Instant weapons may land slightly late on screen; HP and explosions update when 
 
 ## Next
 
-Nothing before the playtest of [skirmishes](SKIRMISH.md#next).
+**Battle test becomes a screen like the skirmish,** with unlimited scrap and all available technologies. [Decided] Its order compared with the other areas is not decided.
 
 ## Later and ideas
 

@@ -4,7 +4,7 @@ A ring-shaped map of territories held by several factions. The player chooses th
 
 The question to answer: **is choosing the next fight interesting?**
 
-Nothing is being built yet: skirmishes come first. Ships and combat rules are in [BATTLE.md](BATTLE.md).
+Ships and combat rules are in [BATTLE.md](BATTLE.md). The world behind the campaign is in [Lore](#lore).
 
 ## Built now
 
@@ -26,7 +26,29 @@ They belong to the campaign. [Decided] Their code works and is tested, but skirm
 
 ## Next
 
-Nothing before the [playtest of skirmishes](../STATUS.md#skirmish-playtest).
+**The ring map, playable from Campaign test.** The visual reference is [campaign-map](campaign-map/README.md): a picture of the goal to recreate in Godot, not code to port.
+
+### What it must do [Decided]
+
+- An artificial ring around a planet, split into 8 territories. A natural ring of rocks turns slowly in the background.
+- It opens zoomed in on the player's arc, and zooms out to the full ring. It has fog of war.
+- The player chooses a faction.
+- A skirmish started from the map shows the stations of the two territories involved: the attacker's and the defender's. Never random ones.
+- The station pictures stay out of Git, because of their licence.
+- The first playable version probably has 2 factions, and the final game 8. [Decided in principle] The visual reference shows 4.
+- Territories are stored as a list of neighbors, so that the map can later become 3 tracks with up to 24 territories. [Proposed]
+
+### Plan [Proposed]
+
+One step at a time, with a stop after each one to try it.
+
+1. **The map, to look at.** The planet, both rings, the stations, the fog, dragging and zooming. Clicking a territory shows its name, its owner and its neighbors. Campaign test opens it.
+   - Territories, owners, neighbors and what the fog hides go in a file without graphics, with its own tests, as in `skirmish_match.gd`.
+   - A missing station picture is replaced by the station's initial, as in the visual reference.
+2. **Choosing a faction,** before the map opens. The view starts on that faction's arc.
+3. **A skirmish from the map.** Clicking a neighboring enemy territory starts it, with the right two stations. The result comes back to the map, and the territory changes owner. Rivals do not move yet.
+
+Scrap, research and territory bonuses come after step 3, once their [open questions](#open-questions) are answered.
 
 ## Later and ideas
 
@@ -35,10 +57,13 @@ Nothing before the [playtest of skirmishes](../STATUS.md#skirmish-playtest).
 - A fight is always a skirmish. Ships are still bought inside it. [Decided]
 - The campaign is about choosing the next fight, with light resource management. It can set, for example, the starting scrap, the starting fleet and the base HP. [Decided]
 - Passive upgrades belong to the campaign. [Decided]
+- There is one resource: scrap. [Decided]
+- Research is instant, and done at the main building. The player chooses what to research. [Decided]
+- Conquering a faction does not unlock its technology. [Decided]
+- Territories boost different parts of the economy. [Decided] The details are open.
 - The greedy or aggressive choices are made here, not in skirmishes. [Decided]
 - Fleets grow over the campaign. [Decided]
 - Unspent skirmish scrap carries over, to an extent. [Decided]
-- Humans only for now. Aliens may come later, as a discovery. [Decided]
 
 ### The ring
 
@@ -53,29 +78,28 @@ So each faction always holds one unbroken piece of the ring, with two borders at
 
 ### First rules to try [Proposed]
 
-- **Map:** 8 territories, 4 factions with 2 each. Conquering everything takes at least 6 won skirmishes.
+- **Territories:** 4 factions with 2 each, as in the visual reference. Conquering everything then takes at least 6 won skirmishes. With the 2 factions of a first version, each could hold 4.
 - **Turn:** a faction attacks left, attacks right, or fortifies. The player acts first, then each rival.
 - **Attacks:** a faction can be attacked only once per turn, and the player defends about once every 2 or 3 turns.
 - **Fights between rivals** are decided by a strength roll, not simulated.
 - **Each territory gives one bonus:** starting scrap, income, base HP or an extra starting ship.
 - **End:** a faction without territories is out. For the player, the campaign is over.
-- **After a win,** choose one of three passive upgrades.
 - **Carried-over scrap:** a fixed victory reward (200), plus half of the unspent scrap, up to 100.
 
 ### Steps [Proposed]
 
-1. **Three skirmishes in a row,** with an upgrade after each, without a map.
-2. **Ring map where rivals never move:** about 6 or 7 skirmishes, like Mechabellum's solo mode.
+1. **Ring map where rivals never move,** like Mechabellum's solo mode. This is what [Next](#next) builds.
+2. **Scrap and research** between skirmishes.
 3. **Rivals attack and conquer.**
-4. **Two bands, inner and outer,** for more choices. Then perhaps alliances.
+4. **Three tracks, with up to 24 territories,** for more choices. Then perhaps alliances.
 
 Each step reuses the previous one, and we can stop at any of them. Keep the campaign rules separate from the graphics, as in `skirmish_match.gd`, so that campaigns can be simulated.
 
 ### Suggested changes to these rules [Proposed]
 
-- **More passive upgrades before step 1.** Only three exist, so the second choice would be between two, and the third would be no choice. About 6 are needed.
+- **More to research before step 2.** Only three passive upgrades exist, which is too few for a real choice. About 6 are needed.
 - **A reason to attack.** Winning gives one territory to the attacker or the defender alike, so waiting for rivals can be the best plan. An attacker could, for example, choose which bonus is at stake.
-- **Rivals that grow from step 2.** See the table below: with today's win rates, the campaign is almost always won.
+- **Rivals that grow from step 1.** See the table below: with today's win rates, the campaign is almost always won.
 - **One opponent style per rival.** Aggressor, Defender and Adapter already exist. Left or right is then a choice between two kinds of fights, and not only two bonuses.
 - **A larger starting fleet later in the campaign.** It also shortens the later skirmishes.
 - **No base damage carried over at first.** Losing a territory is enough of a punishment.
@@ -100,6 +124,9 @@ How the odds of one skirmish add up, from 2 territories to all 8, if every fight
 
 - Does base damage carry over to the next fight?
 - What does each territory give, and how much?
+- Is research a tree, random bonuses, or a mix?
+- Are the specialists of other factions available from the start, or only after taking one of their stations?
+- How much influence wins the campaign? Until now, the goal was to conquer the whole ring.
 - How do rivals get stronger over time?
 - Does each skirmish restart with the same scrap, or with more ships later in the campaign?
 - How long should a full campaign last?
@@ -109,9 +136,36 @@ How the odds of one skirmish add up, from 2 territories to all 8, if every fight
 - **Harder fights with better rewards.** [Proposed]
 - Another passive upgrade: a ship type changes which type it targets first.
 
-### Context
+### Lore
 
-Not a priority, and no story work for now. Working idea: countries on a planet agreed to fight their wars only in its metal-rich ring. The player is an ambitious general who wants to conquer the ring for their country. Territories are space stations. [Idea]
+Background only: keep it light in the game. [Decided]
+
+- **Arrival:** colony ships from Earth reach a planet with a natural ring, rich in metal and fuel. The ships become the start of the artificial ring. People form councils by language.
+- **Ships were tools first:** Railguns were moving turrets that destroyed rocks, Bulwarks were cargo ships, and torpedoes cleared big rocks and small moons.
+- **The agreement:** some people used these tools to settle disputes, and some disputes got bloody. Before it escalated, everyone agreed that only machines would settle them.
+- **Today:** the planet is colonized, and the ring is mostly uninhabited. Ships are flown by AI. Battles are a political tool: winning gives influence. The player is a general and a politician.
+- **A base at 0 HP has lost the game.** It is not destroyed. Its lights go out, then come back in the winner's color. [The lights are proposed]
+- **No aliens for now.** They may come later, as a discovery.
+
+### Factions
+
+Language spheres, not countries. Each one is made of many councils that do not always agree. [Decided]
+
+| Faction | Language |
+|---|---|
+| Council | English |
+| Commune | French |
+| Yuan | Mandarin |
+| Junta | Spanish |
+| Sabai | Tamil |
+| Baraza | Swahili |
+| Soviet | Russian |
+| Diwan | Arabic |
+
+- Differences between factions are small. [Decided]
+- Junta and Soviet have their original meaning, "council": no military or dictatorship imagery. [Decided]
+- The first two factions: Junta, with torpedo ships that attack all at once, and Baraza, with Bulwark convoys. [Proposed]
+- Factions have specialists that make sense historically. [Decided] They are the passive upgrades: named people recruited with scrap, 3 or 4 at most. [Proposed]
 
 ### Escaped enemies [Rejected]
 

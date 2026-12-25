@@ -6,6 +6,8 @@ Last updated: 25 December 2026. The history is in [LOG.md](LOG.md).
 
 **Playtest [skirmishes](docs/SKIRMISH.md) without a fleet limit.** Both sides have the same income, and only the player has active weapons.
 
+**Being planned:** the [ring map](docs/CAMPAIGN.md#next) of the campaign. Nothing is built yet.
+
 ## Skirmish playtest
 
 Play at least one match against Easy and Normal. Let a new player try Easy first.

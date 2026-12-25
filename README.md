@@ -17,7 +17,7 @@ The game has three levels. [Decided] Skirmishes are the focus for now.
 | State | **Main focus**, playable and fun | Not built, disabled in the menu | Playable, used for balancing |
 | One game | One match, wave after wave | Conquering a ring of territories, one skirmish at a time | One battle |
 | Your fleet | The whole fleet launches again with each wave | Grows over the campaign | Up to 4 ships, free |
-| Between fights | Buy and move ships, load active weapons | Choose a passive upgrade | Retry with the same formation |
+| Between fights | Buy and move ships, load active weapons | Spend scrap on research, choose the next fight | Retry with the same formation |
 | Ships that cross | Damage the enemy base | As in a skirmish | Leave the field |
 | You lose when | Your base reaches 0 HP | You have no territories left | |
 | Main fun | Placing ships and countering the enemy | Choosing the next fight, between greedy and aggressive | Finding a better formation |
@@ -34,7 +34,8 @@ All modes share the ships, the combat rules and free placement.
 | [docs/BATTLE.md](docs/BATTLE.md) | A single battle: ships, weapons, placement, rules, visuals, branches |
 | [docs/BALANCE.md](docs/BALANCE.md) | Targets, simulations, latest results, reference fights |
 | [docs/SKIRMISH.md](docs/SKIRMISH.md) | Skirmishes: waves, bases, scrap, shop, fog of war, opponents |
-| [docs/CAMPAIGN.md](docs/CAMPAIGN.md) | The campaign: the ring map, passive upgrades, and older ideas to review |
+| [docs/CAMPAIGN.md](docs/CAMPAIGN.md) | The campaign: the ring map, lore, factions, passive upgrades, and older ideas to review |
+| [docs/campaign-map](docs/campaign-map/README.md) | The visual reference of the ring map, to open in a browser |
 | [docs/archive](docs/archive) | Finished work, kept for reference only |
 | [CLAUDE.md](CLAUDE.md) | Instructions for the coding agent |
 
