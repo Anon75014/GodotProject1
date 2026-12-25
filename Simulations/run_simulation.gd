@@ -31,7 +31,7 @@ const RESULTS_DIR := "res://Simulations/results/"
 const DUELS_HEADER := "fleet_a,fleet_b,formation_a,formation_b,lost_a,lost_b,duration"
 const FLEETS_HEADER := "fleet,formation,railguns,torpedoes,bulwarks,enemies_destroyed,enemies_survived,player_hp,duration"
 
-# Ship letters as in docs/COMBAT.md, in the order of the CSV count columns.
+# Ship letters as in docs/BATTLE.md, in the order of the CSV count columns.
 const LETTERS := ["R", "T", "B"]
 const TYPES := {"R": "Railgun", "T": "Torpedo", "B": "Bulwark"}
 

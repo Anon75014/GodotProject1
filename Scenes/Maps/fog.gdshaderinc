@@ -1,5 +1,5 @@
-// How thick the fog of Crossfire is at a point of the screen, in pixels: 0 is clear, 1 is hidden. It thickens little
-// by little, and each viewer clears a circle with a soft edge. crossfire.gd has the same formula in _fog_at().
+// How thick the fog of a skirmish is at a point of the screen, in pixels: 0 is clear, 1 is hidden. It thickens little
+// by little, and each viewer clears a circle with a soft edge. skirmish.gd has the same formula in _fog_at().
 
 uniform float strength = 1.0;
 uniform float start_x; // Where it begins, and where it hides everything.

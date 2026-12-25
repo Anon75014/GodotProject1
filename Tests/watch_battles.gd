@@ -1,7 +1,7 @@
 extends SceneTree
 # Plays one battle against each enemy fleet on screen, at normal speed. Run from the project folder:
 #   godot --path . --script res://Tests/watch_battles.gd
-# The player ships are the example solutions of docs/COMBAT.md.
+# The player ships are the example solutions of docs/BATTLE.md.
 
 const CombatSim = preload("res://Scenes/Battle/combat_sim.gd")
 

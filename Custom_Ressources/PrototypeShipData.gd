@@ -13,7 +13,7 @@ const SHIP_SPEED := 80.0
 # A gun with "rear": true fires at enemies behind the ship. "look" only matters for display.
 # "priority" is the ship type its weapons target first, when one is in range.
 # "shield" absorbs damage before HP. The hit that breaks it is fully absorbed, and it does not recharge.
-# "explosives" adds to the damage a ship does to a base in Crossfire.
+# "explosives" adds to the damage a ship does to a base in a skirmish.
 # "speed" replaces SHIP_SPEED.
 # "shield_multiplier" on a weapon: how much of its damage counts against shields (1 if not given).
 const SHIP_STATS := {
@@ -62,7 +62,7 @@ const SHIP_STATS := {
 		"hp_arc_radius": 42.0,
 		"tint": Color(0.85, 1.0, 0.85, 1.0)
 	},
-	# Crossfire only. It never moves, and stays until destroyed.
+	# Skirmishes only. It never moves, and stays until destroyed.
 	"Turret": {
 		"hp": 350.0,
 		"speed": 0.0,
@@ -77,7 +77,7 @@ const SHIP_STATS := {
 	}
 }
 
-# Crossfire upgrades for a whole ship type, for the rest of the match.
+# Campaign upgrades for a whole ship type, for the rest of the match. Not sold in skirmishes.
 # "weapon": changes to its first weapon. "escort_shield": given at launch to the nearest ship
 # at most "escort_distance" behind.
 const PASSIVES := {
@@ -99,7 +99,7 @@ const PASSIVES := {
 	}
 }
 
-# Crossfire upgrades for one ship, used once in the next wave. The player aims them.
+# Active weapons: for one ship, used once in the next wave. The player aims them.
 #   line     every enemy on a line starting at the ship: half_width, range, angle (either side of ahead)
 #   circle   an explosion around the chosen point:       radius, range, delay
 #   shield   every ally in a cone in any direction:      angle (either side), range, shield

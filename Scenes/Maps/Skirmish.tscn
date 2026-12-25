@@ -1,9 +1,9 @@
 [gd_scene load_steps=3 format=3]
 
-[ext_resource type="Script" path="res://Scenes/Maps/crossfire.gd" id="1_cross"]
+[ext_resource type="Script" path="res://Scenes/Maps/skirmish.gd" id="1_cross"]
 [ext_resource type="Texture2D" uid="uid://d4bbujo7q7mvm" path="res://Assets/Background/Starfield_background.png" id="2_stars"]
 
-[node name="Crossfire" type="Node2D"]
+[node name="Skirmish" type="Node2D"]
 script = ExtResource("1_cross")
 
 [node name="Background" type="TextureRect" parent="."]

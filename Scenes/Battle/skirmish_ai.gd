@@ -7,8 +7,8 @@ extends RefCounted
 #   main_share *      instead of mix: the share of one main type, picked at random. The others share the rest
 #   main_waves *      waves before it picks another main type
 #   grouped *         puts its ships close together, in one area picked at random, instead of spreading them
-#   max_ships *       the most ships it ever has, on top of the fleet limit of each wave
-#   patience *        with a full fleet, waves between two replaced ships. The new ship takes the same place
+#   max_ships *       the most ships it ever has. By default, as many as it can pay and place
+#   patience *        once it has max_ships, waves between two replaced ships. The new ship takes the same place
 #   moves *           ships it moves in each wave, towards the ships they counter among those it knows
 #   counter           how strongly it shifts towards the counters of what it saw (0: never)
 #   sells             whether it replaces ships it has too many of
@@ -16,8 +16,9 @@ extends RefCounted
 #   passive_at_fleet  ships it wants before them
 #   turrets           turrets it buys in the whole match, once its fleet has turret_at_fleet ships
 #   turrets_first *   whether it buys turrets before passive upgrades
-#   actives *         active weapons it loads for each wave, with scrap that no later ship needs. Only for a
-#                     simulated player: the match refuses them to opponents
+#   actives *         active weapons it loads for each wave, before it buys ships. Only for a simulated player:
+#                     the match refuses them to opponents
+#   actives_at_fleet  ships it wants before them
 
 const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd")
 const CombatSim = preload("res://Scenes/Battle/combat_sim.gd")
@@ -30,7 +31,7 @@ const STYLES := {
 	"Normal": {"mix": {"Railgun": 0.33, "Torpedo": 0.33, "Bulwark": 0.33}, "counter": 0.5, "sells": false, "moves": 2, "turrets": 0, "turret_at_fleet": 10},
 	# Ships only.
 	"Aggressor": {"mix": {"Railgun": 0.4, "Torpedo": 0.2, "Bulwark": 0.4}, "counter": 0.5, "sells": false, "turrets": 0, "turret_at_fleet": 10},
-	# Protects its base with Sentries, once its fleet is full.
+	# Protects its base with Sentries, once it has 10 ships.
 	"Defender": {"mix": {"Railgun": 0.4, "Torpedo": 0.2, "Bulwark": 0.4}, "counter": 0.5, "sells": false, "turrets": 2, "turret_at_fleet": 10},
 	# Answers what it sees, and sells what no longer works.
 	"Adapter": {"mix": {"Railgun": 0.33, "Torpedo": 0.33, "Bulwark": 0.33}, "counter": 0.6, "sells": true, "turrets": 1, "turret_at_fleet": 10}
@@ -113,7 +114,8 @@ func _shop(game, side) -> void:
 		var others := PrototypeShipData.SHIP_TYPE_ORDER.filter(func(type): return type != _main_type)
 		_main_type = others[random.randi_range(0, others.size() - 1)]
 	var wanted := wanted_shares(_seen)
-	var most_ships: int = style.get("max_ships", game.MAX_SHIPS)
+	if game.is_wave_over(): # Only once per wave, and after the income of the fight.
+		_load_actives(game, side)
 	while true:
 		var wants_turret: bool = _turrets_bought < style.get("turrets", 0) and side.turrets.size() < game.MAX_TURRETS and side.ships.size() >= style["turret_at_fleet"]
 		var passive := _next_passive(side)
@@ -125,20 +127,18 @@ func _shop(game, side) -> void:
 			if not _buy_turret(game, side):
 				return
 			continue
-		if side.ships.size() < most_ships:
-			if not game.can_buy_ship(side) or not _buy(game, side, _most_missing(side.ships, wanted)):
-				break
-		elif style.has("patience"):
+		if style.has("max_ships") and side.ships.size() >= style["max_ships"]:
 			if game.is_wave_over() and game.wave - _last_replaced >= style["patience"] and _replace(game, side, wanted, true):
 				_last_replaced = game.wave
 			break
-		elif not _replace(game, side, wanted):
+		if not game.can_buy_ship(side):
+			break
+		if not _buy(game, side, _most_missing(side.ships, wanted)) and not _replace(game, side, wanted): # No place left.
 			break
 	if style["sells"]:
 		_replace(game, side, wanted)
-	if game.is_wave_over(): # Only once per wave, and after the income of the fight.
+	if game.is_wave_over():
 		_move_towards_targets(game, side)
-		_load_actives(game, side)
 	_form_escorts(game, side)
 
 
@@ -235,22 +235,11 @@ func _place_near(game, side, ship, target):
 	return best
 
 
-# What must stay in the bank so that every later wave can reach its fleet limit.
-func _scrap_for_later_ships(game, side) -> int:
-	var most := 0
-	var received := 0
-	for next in range(game.wave + 2, game.fleet_limits.size() + 1):
-		received += game.income_after(next - 1)
-		most = maxi(most, ((game.fleet_limit(next) - side.ships.size()) * game.SHIP_COST) - received)
-	return most
-
-
 func _load_actives(game, side) -> void:
-	if style.get("actives", 0) == 0 or side.ships.size() < game.fleet_limit():
+	if style.get("actives", 0) == 0 or side.ships.size() < style["actives_at_fleet"]:
 		return
-	var keep := _scrap_for_later_ships(game, side)
 	while game.count_actives(side) < style["actives"]:
-		var free: Array = side.ships.filter(func(ship): return game.can_load_active(side, ship) and side.scrap - game.ACTIVE_COSTS[ship.type] >= keep)
+		var free: Array = side.ships.filter(func(ship): return game.can_load_active(side, ship))
 		if free.is_empty():
 			return
 		game.load_active(side, free[random.randi_range(0, free.size() - 1)])
@@ -331,7 +320,7 @@ func _excess(fleet: Array, wanted: Dictionary, type: String) -> float:
 
 
 # Sells one ship it has too many of and buys the type it misses most, in the same place if asked to.
-# At most one per visit unless the fleet is full.
+# At most one per visit unless there is no place left.
 func _replace(game, side, wanted: Dictionary, same_place := false) -> bool:
 	var missing := _most_missing(side.ships, wanted)
 	if _excess(side.ships, wanted, missing) > -1.0:

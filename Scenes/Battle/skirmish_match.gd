@@ -1,5 +1,5 @@
 extends RefCounted
-# One skirmish (called Crossfire in the code): waves, bases, scrap, shop and scouting. No nodes, no graphics, no randomness.
+# One skirmish: waves, bases, scrap, shop and scouting. No nodes, no graphics, no randomness.
 # The combat itself is CombatSim, unchanged. The game and the simulations must both use this file.
 #
 # Both sides play by the same rules, except that only the player has active weapons. The player's screen and
@@ -25,9 +25,7 @@ const BASE_DISTANCE := 100.0
 # A ship this close to the enemy front line reveals the enemy base and next wave.
 const SCOUT_DISTANCE := 500.0
 
-# The largest fleet for each wave. The last number is for all later waves.
-const FLEET_LIMITS := [2, 3, 4, 6, 8, 10]
-const MAX_SHIPS := 10
+# A fleet has no largest size: only scrap and the space in the spawn area limit it.
 const SHIP_COST := 100
 const START_SCRAP := 300
 # Scrap received when a fight is over, the same for both sides and for any fleet.
@@ -87,10 +85,9 @@ class BaseHit:
 var sim := CombatSim.new()
 var player := Fleet.new()
 var enemy := Fleet.new()
-# Scripted opponents (crossfire_ai.gd). Each one acts at the start of every step.
+# Scripted opponents (skirmish_ai.gd). Each one acts at the start of every step.
 var controllers: Array = []
 
-var fleet_limits: Array = FLEET_LIMITS # Tests and simulations can replace it.
 var wave := 0 # Waves launched so far.
 var result := Result.NONE
 
@@ -126,13 +123,8 @@ func can_place(side: Fleet, place: Vector2, moved: OwnedShip = null) -> bool:
 	return Placement.is_far_enough(place, others)
 
 
-# The most ships a side can have in a wave. By default in the next one, which is the one being prepared.
-func fleet_limit(for_wave := wave + 1) -> int:
-	return fleet_limits[clampi(for_wave - 1, 0, fleet_limits.size() - 1)]
-
-
 func can_buy_ship(side: Fleet) -> bool:
-	return side.scrap >= SHIP_COST and side.ships.size() < fleet_limit()
+	return side.scrap >= SHIP_COST
 
 
 # Returns the new ship, or null if it is not possible.

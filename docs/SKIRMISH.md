@@ -1,12 +1,10 @@
-# Skirmish (Crossfire)
+# Skirmish
 
-A short base battle: one match of a larger [campaign](ROGUELITE.md). [Decided] For now it is played alone, as **Skirmish test** in the menu. The player builds an army that fights on its own, wave after wave. Inspired by Direct Strike.
-
-"Crossfire" is its former name. The files and the code still use it.
+A short base battle: one match of a larger [campaign](CAMPAIGN.md). [Decided] For now it is played alone, as **Skirmish test** in the menu. The player builds an army that fights on its own, wave after wave. Inspired by Direct Strike.
 
 The question to answer: **does the player have an interesting choice at almost every wave?**
 
-Ships and combat rules are in [COMBAT.md](COMBAT.md). Simulation results are in [BALANCE.md](BALANCE.md#crossfire-results).
+Ships and combat rules are in [BATTLE.md](BATTLE.md). Simulation results are in [BALANCE.md](BALANCE.md#skirmish-results).
 
 ## Built now
 
@@ -52,14 +50,14 @@ Combat rules and ship stats are the same as in Battle test, except for these:
 | Any ship | 100 |
 | Selling a ship that has fought | 70 |
 | Selling a ship bought since the last wave | 100, so that a mistake costs nothing |
-| Largest fleet, wave by wave | 2, 3, 4, 6, 8, 10 ships, then always 10 |
+| Largest fleet | No limit but scrap and space: ships stand at least 100 units apart |
 <!-- end -->
 
 - **The player starts each wave with a button.** Once the fight is over, the game waits, with no time limit.
 - Everything can be done at any time, also during a pause. It applies from the next wave.
 - Moving a ship is free.
 - **The income is the same for both sides, whatever they own.** [Decided] It arrives when the fight is over. When ships earned income, building them was the obvious best choice.
-- **The largest fleet grows with each wave.** [Decided] About 3 or 4 fights with full fleets should decide the match. During a fight, the limit is already the one of the next wave.
+- **A fleet has no largest size.** [Decided] Only scrap, the space in the spawn area and other things to buy limit it. About 21 ships fit in the area. A limit for each wave was tried, and felt annoying.
 - The starting scrap, the income, the base HP and the prices of active weapons are numbers to try. [Proposed]
 - The end of a match shows the scrap that was not spent, as "Scrap saved for the campaign". It has no effect yet: it tests whether players feel like saving. [Proposed]
 - Destroying ships gives no scrap. The winning side already gains base damage and information.
@@ -116,17 +114,17 @@ Defense only: it never attacks the base, and stays until destroyed. [Decided]
 
 ### Opponents
 
-Scripted, in `Scenes/Battle/crossfire_ai.gd`. They follow the same rules and the same fog as the player. They have no active weapons and buy no passive upgrades. [Decided] They shop as soon as a fight is over, before the player makes any change, and again if they scout. Each one is a small set of numbers, so that a program can tune them later.
+Scripted, in `Scenes/Battle/skirmish_ai.gd`. They follow the same rules and the same fog as the player. They have no active weapons and buy no passive upgrades. [Decided] They shop as soon as a fight is over, before the player makes any change, and again if they scout. Each one is a small set of numbers, so that a program can tune them later.
 
 | Opponent | Style |
 |---|---|
 | Easy | A few ships, mostly of one type, close together in one area. It ignores the player, changes slowly and never moves a ship |
 | Normal | An even mix that leans towards counters of what it saw. After each fight, it moves up to two ships towards ships they counter |
 | Aggressor | Many Railguns and Bulwarks, leaning towards counters of what it saw. No Sentry |
-| Defender | The same ships as the Aggressor. Once its fleet is full, it buys two Sentries |
-| Adapter | Counters what it saw the most, and sells ships that no longer work. One Sentry once its fleet is full |
+| Defender | The same ships as the Aggressor. Once it has 10 ships, it buys two Sentries |
+| Adapter | Counters what it saw the most, and sells ships that no longer work. One Sentry once it has 10 ships |
 
-**Easy** [Details proposed] picks its main ship type and its area at random: left, middle or right. Three ships out of four are of the main type. It never has more than 6 ships, and picks another main type every 4 waves. Once it has its 6 ships, it replaces at most one every 2 waves, in the same place.
+**Easy** [Details proposed] picks its main ship type and its area at random: left, middle or right. Three ships out of four are of the main type. It never has more than 6 ships, although the rules allow more, and picks another main type every 4 waves. Once it has its 6 ships, it replaces at most one every 2 waves, in the same place.
 
 **Normal** [Proposed] only moves a ship that faces no known enemy of the type it counters, or whose target is already faced by an ally while another has nobody. The ship goes to the target that the fewest of its allies face: straight in front of it, or just beside it for a Bulwark, which fires sideways. It knows the last wave, or the next one if it has scouted. When every ship is well placed, nothing moves.
 
@@ -143,7 +141,7 @@ Aggressor, Defender and Adapter never move ships, and place new ones without loo
 - **Click a ship of the shop to buy it.** It goes to the middle of the spawn area, or to the closest free place: in front, then behind, then in the rows above and below. It can also be dragged from the shop.
 - Drag a ship to move it, in the layout or, between fights, in the spawn area: the result is the same. Drag it onto the shop to sell it.
 - The ship that was just bought, moved or clicked shows its range. The next click anywhere hides it.
-- Each match picks a random background and a random station for each side (`BASE_PICTURES` in `crossfire.gd`). This is only for looks. Most stations are not in Git, because their licence forbids sharing the files. Copy them by hand into `Assets/Bases`; without them, both sides use `Base_1.png`.
+- Each match picks a random background and a random station for each side (`BASE_PICTURES` in `skirmish.gd`). This is only for looks. Most stations are not in Git, because their licence forbids sharing the files. Copy them by hand into `Assets/Bases`; without them, both sides use `Base_1.png`.
 - The shop has three tabs: **Ships**, **Active** and **Defense**. Sentries are in Defense.
 - With the Active tab open, click a ship of the next wave to load its active weapon, and again to cancel it. The card can also be dragged onto the ship.
 - Sentries are bought between fights only. Click one in the shop to put it in the middle of its zone, or drag it from the shop. It can then be moved, or dragged back to the shop to cancel it.
@@ -166,7 +164,7 @@ Aggressor, Defender and Adapter never move ships, and place new ones without loo
 - The fleet is prepared in its own area, separate from the combat area. [Decided]
 - The opponent is scripted at first, with the same information as the player. [Decided in principle]
 - The player decides when the next wave starts, which suits a game against the computer. A timer would be needed against other players. [To test]
-- One match lasts about 8 waves. [To test]
+- One match lasts about 7 waves. [To test]
 
 **Waves never meet:** each one is a separate fight, and with the same two fleets it always gives the same result. When a wave launched every 10 s, survivors met the next one, already damaged, and more than half of the pairs of different fleets never damaged a base. Simulations use a wave every 25 s, which gives exactly the same matches.
 
@@ -174,18 +172,18 @@ Aggressor, Defender and Adapter never move ships, and place new ones without loo
 
 | File | What it does |
 |---|---|
-| `Scenes/Battle/crossfire_match.gd` | Waves, bases, prices, turrets and scouting, with no graphics |
+| `Scenes/Battle/skirmish_match.gd` | Waves, bases, prices, turrets and scouting, with no graphics |
 | `Scenes/Battle/combat_sim.gd` | What active weapons hit, along with the rest of combat |
 | `Custom_Ressources/PrototypeShipData.gd` | The numbers of the active weapons, the passive upgrades and the Sentry |
-| `Scenes/Battle/crossfire_ai.gd` | The opponents. They use the same functions as the player and see no more |
-| `Scenes/Maps/crossfire.gd` | The screen |
+| `Scenes/Battle/skirmish_ai.gd` | The opponents. They use the same functions as the player and see no more |
+| `Scenes/Maps/skirmish.gd` | The screen |
 | `Scenes/Battle/battle_view.gd` | Ships and shots on screen, shared with Battle test |
 
 ## Next
 
 In this order:
 
-1. **Playtest** the shorter skirmishes, Easy and Normal. The table and the questions are in [STATUS.md](../STATUS.md#skirmish-playtest).
+1. **Playtest** skirmishes without a fleet limit. The table and the questions are in [STATUS.md](../STATUS.md#skirmish-playtest).
 2. **Trained opponent,** once the rules stop changing. It must beat the scripted ones. [Decided in principle]
 
 ## Later and ideas
@@ -200,19 +198,18 @@ In this order:
 
 - **New active weapons.** [Decided in principle]
 - **Hard AI:** rearranges its whole fleet based on the player's last wave. [Proposed]
-- **Income for empty fleet slots,** only if skirmishes need a greedy choice. [Idea]
 - **A larger map as fleets grow,** with ships that look smaller. To try in Battle test first. [Idea]
 
 ### More to buy in the shop
 
-**Rule for every addition** [Proposed]: it should change where the player wants to place ships. In playtests, placement is what makes the game stand out, even with full fleets: what matters is which ship faces which.
+**Rule for every addition** [Proposed]: it should change where the player wants to place ships. In playtests, placement is what makes the game stand out, even with large fleets: what matters is which ship faces which.
 
 Avoid upgrades that remove a ship's weakness or simply cover more of the field.
 
 Suggested order, now that active weapons and a turret exist [Proposed]:
 
 1. **One or two new ships with different prices.**
-2. **A technology tree,** once there is enough content. It could lead to the [branches](COMBAT.md#branches).
+2. **A technology tree,** once there is enough content. It could lead to the [branches](BATTLE.md#branches).
 
 ### Vision and long-range weapons [Idea]
 
@@ -220,6 +217,6 @@ Future weapons with a very long range could only fire at what their side sees. S
 
 ### Open questions
 
-- Are active weapons and Sentries enough to use scrap once a fleet is full?
+- Are active weapons and Sentries good enough to be chosen over one more ship?
 - Do ships gain levels and branches here, or are branches bought?
-- Is the [kamikaze](COMBAT.md#kamikaze) useful here, when ships come back with every wave?
+- Is the [kamikaze](BATTLE.md#kamikaze) useful here, when ships come back with every wave?

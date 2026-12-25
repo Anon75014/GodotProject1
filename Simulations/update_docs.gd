@@ -10,35 +10,37 @@ extends SceneTree
 # Everything between them is replaced. Text outside them is never touched.
 #
 # Results come from Simulations/results, which is not committed. If a file is missing, its table is
-# left as it is. The simulations themselves are run by run_simulation.gd and run_crossfire.gd.
+# left as it is. The simulations themselves are run by run_simulation.gd and run_skirmishes.gd.
 
 const CombatSim = preload("res://Scenes/Battle/combat_sim.gd")
-const CrossfireMatch = preload("res://Scenes/Battle/crossfire_match.gd")
-const CrossfireAI = preload("res://Scenes/Battle/crossfire_ai.gd")
+const SkirmishMatch = preload("res://Scenes/Battle/skirmish_match.gd")
+const SkirmishAI = preload("res://Scenes/Battle/skirmish_ai.gd")
 const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd")
+const Placement = preload("res://Scenes/Battle/placement.gd")
 const ReferenceFights = preload("res://Tests/reference_fights.gd")
+const RunSkirmishes = preload("res://Simulations/run_skirmishes.gd")
 
 const RESULTS_DIR := "res://Simulations/results/"
 # For each doc, its tables: name, function, and the result file it needs, if any.
 const TABLES := {
-	"res://docs/COMBAT.md": [["ships", "_ships", ""], ["enemy fleets", "_enemy_fleets", ""]],
-	"res://docs/CROSSFIRE.md": [["match", "_match_rules", ""], ["prices", "_prices", ""], ["base damage", "_base_damage", ""], ["actives", "_actives", ""], ["turret", "_turret", ""]],
-	"res://docs/ROGUELITE.md": [["passives", "_passives", ""]],
+	"res://docs/BATTLE.md": [["ships", "_ships", ""], ["enemy fleets", "_enemy_fleets", ""]],
+	"res://docs/SKIRMISH.md": [["match", "_match_rules", ""], ["prices", "_prices", ""], ["base damage", "_base_damage", ""], ["actives", "_actives", ""], ["turret", "_turret", ""]],
+	"res://docs/CAMPAIGN.md": [["passives", "_passives", ""]],
 	"res://docs/BALANCE.md": [
 		["triangle", "_triangle", "duels"],
 		["fleets", "_fleets", "duels"],
 		["placement", "_placement", "duels"],
-		["crossfire plans", "_crossfire_plans", "crossfire_matches"],
-		["crossfire opponents", "_crossfire_opponents", "crossfire_matches"],
-		["crossfire upgrades", "_crossfire_upgrades", "crossfire_upgrades"],
-		["crossfire fleets", "_crossfire_fleets", "crossfire_fleets"],
+		["skirmish plans", "_skirmish_plans", "skirmish_matches"],
+		["skirmish opponents", "_skirmish_opponents", "skirmish_matches"],
+		["skirmish upgrades", "_skirmish_upgrades", "skirmish_upgrades"],
+		["skirmish fleets", "_skirmish_fleets", "skirmish_fleets"],
 		["reference fights", "_reference_fights", ""]
 	]
 }
 # A result file older than one of these may no longer match the game.
 const RULES := {
 	"duels": ["res://Custom_Ressources/PrototypeShipData.gd", "res://Scenes/Battle/combat_sim.gd", "res://Scenes/Battle/weapon_shape.gd"],
-	"crossfire": ["res://Custom_Ressources/PrototypeShipData.gd", "res://Scenes/Battle/combat_sim.gd", "res://Scenes/Battle/weapon_shape.gd", "res://Scenes/Battle/crossfire_match.gd", "res://Scenes/Battle/crossfire_ai.gd"]
+	"skirmish": ["res://Custom_Ressources/PrototypeShipData.gd", "res://Scenes/Battle/combat_sim.gd", "res://Scenes/Battle/weapon_shape.gd", "res://Scenes/Battle/skirmish_match.gd", "res://Scenes/Battle/skirmish_ai.gd"]
 }
 
 # The names used in the docs.
@@ -87,7 +89,7 @@ func _has_results(name: String) -> bool:
 	if not FileAccess.file_exists(path):
 		print("No %s.csv: its tables are left as they are" % name)
 		return false
-	for rules in RULES["duels" if name == "duels" else "crossfire"]:
+	for rules in RULES["duels" if name == "duels" else "skirmish"]:
 		if FileAccess.get_modified_time(rules) > FileAccess.get_modified_time(path):
 			print("Warning: %s changed after %s.csv was made. Run that simulation again." % [rules.get_file(), name])
 	return true
@@ -148,25 +150,25 @@ func _enemy_fleets() -> String:
 func _match_rules() -> String:
 	return _table([
 		["Rule", "Value"],
-		["Base HP", _number(CrossfireMatch.BASE_HP)],
+		["Base HP", _number(SkirmishMatch.BASE_HP)],
 		["Time between waves", "The player decides, once the fight is over"],
-		["Damage to a base", "%s%% of (full HP + explosives), x share of HP left" % _number(CrossfireMatch.BASE_DAMAGE_RATE * 100.0)],
-		["Longest match", "%d waves" % CrossfireMatch.MAX_WAVES],
-		["Distance between the two front lines", "%s units (Battle test: %s)" % [_number(CrossfireMatch.FRONT_DISTANCE), _number(CombatSim.FRONT_DISTANCE)]],
-		["Distance from a base to the front line behind it", "%s units" % _number(CrossfireMatch.BASE_DISTANCE)],
-		["Distance from the enemy front line at which a ship scouts", "%s units" % _number(CrossfireMatch.SCOUT_DISTANCE)]
+		["Damage to a base", "%s%% of (full HP + explosives), x share of HP left" % _number(SkirmishMatch.BASE_DAMAGE_RATE * 100.0)],
+		["Longest match", "%d waves" % SkirmishMatch.MAX_WAVES],
+		["Distance between the two front lines", "%s units (Battle test: %s)" % [_number(SkirmishMatch.FRONT_DISTANCE), _number(CombatSim.FRONT_DISTANCE)]],
+		["Distance from a base to the front line behind it", "%s units" % _number(SkirmishMatch.BASE_DISTANCE)],
+		["Distance from the enemy front line at which a ship scouts", "%s units" % _number(SkirmishMatch.SCOUT_DISTANCE)]
 	])
 
 
 func _prices() -> String:
 	return _table([
 		["Rule", "Value"],
-		["Starting scrap", str(CrossfireMatch.START_SCRAP)],
-		["Income, when a fight is over", "%d after the first, then %d more each time. The same for both sides" % [CrossfireMatch.FIRST_INCOME, CrossfireMatch.INCOME_RISE]],
-		["Any ship", str(CrossfireMatch.SHIP_COST)],
-		["Selling a ship that has fought", str(roundi(CrossfireMatch.SHIP_COST * CrossfireMatch.REFUND))],
-		["Selling a ship bought since the last wave", "%d, so that a mistake costs nothing" % CrossfireMatch.SHIP_COST],
-		["Largest fleet, wave by wave", "%s ships, then always %d" % [", ".join(CrossfireMatch.FLEET_LIMITS.map(str)), CrossfireMatch.MAX_SHIPS]]
+		["Starting scrap", str(SkirmishMatch.START_SCRAP)],
+		["Income, when a fight is over", "%d after the first, then %d more each time. The same for both sides" % [SkirmishMatch.FIRST_INCOME, SkirmishMatch.INCOME_RISE]],
+		["Any ship", str(SkirmishMatch.SHIP_COST)],
+		["Selling a ship that has fought", str(roundi(SkirmishMatch.SHIP_COST * SkirmishMatch.REFUND))],
+		["Selling a ship bought since the last wave", "%d, so that a mistake costs nothing" % SkirmishMatch.SHIP_COST],
+		["Largest fleet", "No limit but scrap and space: ships stand at least %s units apart" % _number(Placement.MIN_SPACING)]
 	])
 
 
@@ -174,7 +176,7 @@ func _base_damage() -> String:
 	var rows := [["Ship", "Full HP", "Explosives", "Damage with full HP", "With 10% of its HP"]]
 	for type in PrototypeShipData.SHIP_TYPE_ORDER:
 		var stats: Dictionary = PrototypeShipData.SHIP_STATS[type]
-		rows.append([SHIP_NAMES[type], _number(stats["hp"]), _number(stats.get("explosives", 0.0)), "%.0f" % CrossfireMatch.base_damage(type, 1.0), "%.1f" % CrossfireMatch.base_damage(type, 0.1)])
+		rows.append([SHIP_NAMES[type], _number(stats["hp"]), _number(stats.get("explosives", 0.0)), "%.0f" % SkirmishMatch.base_damage(type, 1.0), "%.1f" % SkirmishMatch.base_damage(type, 0.1)])
 	return _table(rows)
 
 
@@ -193,7 +195,7 @@ func _actives() -> String:
 	var rows := [["Weapon", "Ship", "Price", "Aim", "Effect"]]
 	for type in PrototypeShipData.SHIP_TYPE_ORDER:
 		var active: Dictionary = PrototypeShipData.ACTIVES[type]
-		var row := [active["name"], SHIP_NAMES[type], str(CrossfireMatch.ACTIVE_COSTS[type])]
+		var row := [active["name"], SHIP_NAMES[type], str(SkirmishMatch.ACTIVE_COSTS[type])]
 		match active["shape"]:
 			"line":
 				row.append_array(["Line: %s long, %s wide, up to %s degrees from straight ahead" % [_number(active["range"]), _number(active["half_width"] * 2.0), _number(active["angle"])],
@@ -205,7 +207,7 @@ func _actives() -> String:
 				row.append_array(["Cone: %s long, %s degrees either side, any direction" % [_number(active["range"]), _number(active["angle"])],
 					"Gives a %s shield to every ally inside, Sentries included" % _number(active["shield"])])
 		rows.append(row)
-	return "At most %d per wave.\n\n%s" % [CrossfireMatch.MAX_ACTIVES, _table(rows)]
+	return "At most %d per wave.\n\n%s" % [SkirmishMatch.MAX_ACTIVES, _table(rows)]
 
 
 func _turret() -> String:
@@ -213,12 +215,12 @@ func _turret() -> String:
 	var weapon: Dictionary = stats["weapons"][0]
 	return _table([
 		["Rule", "Value"],
-		["Price", "%d. At most %d at a time" % [CrossfireMatch.TURRET_COST, CrossfireMatch.MAX_TURRETS]],
-		["Place", "%s to %s units in front of its own front line" % [_number(CrossfireMatch.TURRET_DEPTHS.x), _number(CrossfireMatch.TURRET_DEPTHS.y)]],
+		["Price", "%d. At most %d at a time" % [SkirmishMatch.TURRET_COST, SkirmishMatch.MAX_TURRETS]],
+		["Place", "%s to %s units in front of its own front line" % [_number(SkirmishMatch.TURRET_DEPTHS.x), _number(SkirmishMatch.TURRET_DEPTHS.y)]],
 		["HP", _number(stats["hp"])],
 		["Weapon", "%s damage every %s s, up to %s units all around" % [_number(weapon["damage"]), _number(weapon["reload"]), _number(weapon["shape"]["range"])]],
-		["Paid to the enemy when destroyed", "%d scrap" % CrossfireMatch.TURRET_BOUNTY],
-		["Seen by the enemy", "Once a ship or a Sentry is within %s units" % _number(CrossfireMatch.TURRET_SIGHT)]
+		["Paid to the enemy when destroyed", "%d scrap" % SkirmishMatch.TURRET_BOUNTY],
+		["Seen by the enemy", "Once a ship or a Sentry is within %s units" % _number(SkirmishMatch.TURRET_SIGHT)]
 	])
 
 
@@ -301,14 +303,14 @@ func _placement() -> String:
 	return "%s\n\n%s" % [_measured("duels"), _table(rows)]
 
 
-func _crossfire_plans() -> String:
+func _skirmish_plans() -> String:
 	var points := {} # plan -> [points, matches], against the other plans
 	var durations := []
 	var mixed := [] # Between plans that use several ship types.
 	var at_limit := 0
 	var with_lead := 0
 	var lead_wins := 0
-	var matches := _read("crossfire_matches").filter(func(row): return row["test"] == "plans")
+	var matches := _read("skirmish_matches").filter(func(row): return row["test"] == "plans")
 	var pair_matches := 0
 	for row in matches:
 		pair_matches = maxi(pair_matches, int(row["seed"]) + 1)
@@ -322,7 +324,7 @@ func _crossfire_plans() -> String:
 		durations.append(int(row["waves"]))
 		if not row["plan_a"].begins_with("Only") and not row["plan_b"].begins_with("Only"):
 			mixed.append(int(row["waves"]))
-		at_limit += int(float(row["duration"]) >= CrossfireMatch.MAX_TIME)
+		at_limit += int(float(row["duration"]) >= SkirmishMatch.MAX_TIME)
 		var lead := float(row["base_a_half"]) - float(row["base_b_half"])
 		if absf(lead) > 1.0:
 			with_lead += 1
@@ -338,46 +340,63 @@ func _crossfire_plans() -> String:
 	for plan in plans:
 		rows.append([PLAN_NAMES.get(plan, plan), _percent(100.0 * points[plan][0] / points[plan][1])])
 	return "%s %d matches per pair of plans.\n\n%s\n\n- **Typical match:** %d waves. %s reach the longest match. Between plans that mix ship types: %d waves.\n- **The side ahead after 5 waves** wins %s of the time." % [
-		_measured("crossfire_matches"), pair_matches, _table(rows), typical,
+		_measured("skirmish_matches"), pair_matches, _table(rows), typical,
 		_percent(100.0 * at_limit / durations.size()), usual, _percent(100.0 * lead_wins / with_lead)
 	]
 
 
-# A simulated player against each opponent, without and with active weapons.
-func _crossfire_opponents() -> String:
-	var records := {} # opponent -> test -> sums
-	var phases := [[0, 0], [0, 0], [0, 0]] # Weapons and waves: waves 1 to 3, 4 to 6, then the others.
-	var scrap := {}
-	for row in _read("crossfire_matches"):
+# A simulated player against each opponent, for each way to buy active weapons.
+func _skirmish_opponents() -> String:
+	var tests := [] # In the order of the simulation.
+	var points := {} # opponent -> test -> [points, matches, waves]
+	var details := {} # test -> what it owned: weapons and waves from the 4th wave on, scrap left, fleets of waves 4 and 8
+	for row in _read("skirmish_matches"):
 		if row["test"] == "plans":
 			continue
-		var record: Dictionary = records.get_or_add(row["plan_b"], {}).get_or_add(row["test"], {"matches": 0, "points": 0.0, "waves": 0})
-		record["matches"] += 1
-		record["points"] += {"a": 1.0, "b": 0.0}.get(row["result"], 0.5)
-		record["waves"] += int(row["waves"])
-		scrap.get_or_add(row["test"], []).append(int(row["scrap_a"]))
-		if row["test"] == "player with weapons":
-			var bought: PackedStringArray = row["actives"].split("/")
-			for i in range(bought.size()):
-				phases[mini(i / 3, 2)][0] += int(bought[i])
-				phases[mini(i / 3, 2)][1] += 1
-	var rows := [["Opponent", "Without active weapons", "With active weapons", "Waves, without", "Waves, with"]]
-	for opponent in CrossfireAI.STYLES:
-		var without: Dictionary = records[opponent]["player"]
-		var with: Dictionary = records[opponent]["player with weapons"]
-		rows.append([opponent] + [without, with].map(func(record): return _percent(100.0 * record["points"] / record["matches"])) + [without, with].map(func(record): return "%.1f" % (float(record["waves"]) / record["matches"])))
-	for test in scrap:
-		scrap[test].sort()
-	var per_wave := phases.map(func(phase): return "%.1f" % (float(phase[0]) / maxi(1, phase[1])))
-	return "%s %d matches per number. The first two columns are win rates of the simulated player.\n\n%s\n\n- **Active weapons bought per wave:** %s in waves 1 to 3, %s in waves 4 to 6, %s later.\n- **Scrap left at the end,** typically: %d without active weapons, %d with them." % [
-		_measured("crossfire_matches"), records.values()[0]["player"]["matches"], _table(rows), per_wave[0], per_wave[1], per_wave[2],
-		scrap["player"][scrap["player"].size() / 2], scrap["player with weapons"][scrap["player with weapons"].size() / 2]
+		var record: Array = points.get_or_add(row["plan_b"], {}).get_or_add(row["test"], [0.0, 0, 0])
+		record[0] += {"a": 1.0, "b": 0.0}.get(row["result"], 0.5)
+		record[1] += 1
+		record[2] += int(row["waves"])
+		var owned: Dictionary = details.get_or_add(row["test"], {"weapons": 0, "waves": 0, "scrap": [], "fleet_4": [], "fleet_8": []})
+		var bought: PackedStringArray = row["actives"].split("/")
+		var fleets: PackedStringArray = row["fleets"].split("/")
+		for i in range(3, bought.size()):
+			owned["weapons"] += int(bought[i])
+			owned["waves"] += 1
+		owned["scrap"].append(int(row["scrap_a"]))
+		for wave in [4, 8]:
+			if fleets.size() >= wave:
+				owned["fleet_%d" % wave].append(int(fleets[wave - 1]))
+	for test in RunSkirmishes.PLAYER_TESTS:
+		tests.append(test)
+	var titles := tests.map(func(test): return test.capitalize().substr(0, 1) + test.substr(1))
+	var rows := [["Win rate against"] + titles]
+	var lengths := []
+	for opponent in SkirmishAI.STYLES:
+		rows.append([opponent] + tests.map(func(test): return _percent(100.0 * points[opponent][test][0] / points[opponent][test][1])))
+		var sums := [0, 0]
+		for test in tests:
+			sums[0] += points[opponent][test][2]
+			sums[1] += points[opponent][test][1]
+		lengths.append("%s %.1f" % [opponent, float(sums[0]) / sums[1]])
+	var owned_rows := [["The simulated player has"] + titles]
+	for line in [["Ships in wave 4", "fleet_4"], ["Ships in wave 8", "fleet_8"], ["Scrap left at the end", "scrap"]]:
+		owned_rows.append([line[0]] + tests.map(func(test): return _typical(details[test][line[1]])))
+	owned_rows.append(["Active weapons per wave, from wave 4"] + tests.map(func(test): return "%.1f" % (float(details[test]["weapons"]) / maxi(1, details[test]["waves"]))))
+	return "%s %d matches per win rate.\n\n%s\n\n%s\n\nAverage number of waves: %s." % [
+		_measured("skirmish_matches"), points.values()[0].values()[0][1], _table(rows), _table(owned_rows), ", ".join(lengths)
 	]
 
 
-func _crossfire_upgrades() -> String:
+# The middle value.
+func _typical(values: Array) -> String:
+	values.sort()
+	return "-" if values.is_empty() else str(values[values.size() / 2])
+
+
+func _skirmish_upgrades() -> String:
 	var purchases := {} # purchase -> [battles, wins, lost, destroyed, damage taken, damage dealt]
-	for row in _read("crossfire_upgrades"):
+	for row in _read("skirmish_upgrades"):
 		var sums: Array = purchases.get_or_add(row["purchase"], [0, 0.0, 0.0, 0.0, 0.0, 0.0])
 		var lost := int(row["lost"])
 		var destroyed := int(row["destroyed"])
@@ -390,11 +409,11 @@ func _crossfire_upgrades() -> String:
 	for purchase in purchases:
 		var sums: Array = purchases[purchase]
 		rows.append([purchase, _percent(100.0 * sums[1] / sums[0])] + [2, 3].map(func(i): return "%.1f" % (sums[i] / sums[0])) + [4, 5].map(func(i): return "%.0f" % (sums[i] / sums[0])))
-	return "%s %d waves per row.\n\n%s" % [_measured("crossfire_upgrades"), purchases["Nothing"][0], _table(rows)]
+	return "%s %d waves per row.\n\n%s" % [_measured("skirmish_upgrades"), purchases["Nothing"][0], _table(rows)]
 
 
-func _crossfire_fleets() -> String:
-	var rates := _win_rates(_read("crossfire_fleets"))
+func _skirmish_fleets() -> String:
+	var rates := _win_rates(_read("skirmish_fleets"))
 	var single := {}
 	var averages := []
 	for fleet in rates:
@@ -407,7 +426,7 @@ func _crossfire_fleets() -> String:
 	for pair in ["RT", "TB", "BR"]:
 		counters.append("%ss beat %ss %s of the time" % [SHIP_NAMES[LETTERS[pair[0]]], SHIP_NAMES[LETTERS[pair[1]]], _percent(rates[single[pair[0]]][single[pair[1]]])])
 	return "%s The %d fleets win %s to %s of their battles. %s." % [
-		_measured("crossfire_fleets"), rates.size(), _percent(averages.min()), _percent(averages.max()), ", ".join(counters)
+		_measured("skirmish_fleets"), rates.size(), _percent(averages.min()), _percent(averages.max()), ", ".join(counters)
 	]
 
 

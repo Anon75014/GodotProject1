@@ -1,5 +1,5 @@
 extends RefCounted
-# The combat rules from docs/COMBAT.md. No nodes, no graphics, no randomness.
+# The combat rules from docs/BATTLE.md. No nodes, no graphics, no randomness.
 # The game and the simulations must both use this file.
 #
 # Distances are in units. The player moves up (y decreases), the enemy moves down.
@@ -102,9 +102,9 @@ var ships: Array[Ship] = []
 var torpedoes: Array[Torpedo] = [] # In flight.
 # Set before adding ships. Only tests need to change it here.
 var pace := PrototypeShipData.BATTLE_PACE
-# Between the two front lines. Crossfire uses a longer field.
+# Between the two front lines. Skirmishes use a longer field.
 var front_distance := FRONT_DISTANCE
-# How far past the opposing front line ships leave the field. Negative to leave before it (Crossfire bases).
+# How far past the opposing front line ships leave the field. Negative to leave before it (bases in skirmishes).
 var exit_depth := 0.0
 
 # What happened during the last step, for the display.
@@ -132,7 +132,7 @@ static func start_y(is_player: bool, behind: float) -> float:
 
 
 # place: units from the left edge, then units behind the ship's own front line.
-# upgraded: with the passive upgrade of its type (Crossfire).
+# upgraded: with the passive upgrade of its type.
 func add_ship(is_player: bool, type: String, place: Vector2, upgraded := false) -> Ship:
 	var stats: Dictionary = PrototypeShipData.SHIP_STATS[type]
 	var ship := Ship.new()

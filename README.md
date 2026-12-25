@@ -2,21 +2,25 @@
 
 A single-player space opera autobattler made in Godot. You arrange a fleet, then two fleets fly at each other, clash and cross. Nobody stops or turns around, so **passing beside an enemy matters as much as facing it.**
 
-Main influences: Mechabellum (placement, counters), Direct Strike (waves and bases), Slay the Spire and FTL (for the roguelite run).
+Main influences: Mechabellum (placement, counters), Direct Strike (waves and bases), Total War and Slay the Spire (for the campaign).
 
 ## The modes
 
-The game is a **campaign** made of **skirmishes**: short base battles, with upgrades between them. [Decided] Skirmishes are the focus for now. The files and the code still call them Crossfire.
+The game has three levels. [Decided] Skirmishes are the focus for now.
+
+1. **Battle:** two fleets cross once. In a skirmish, each wave is a battle.
+2. **Skirmish:** a match between two bases, wave after wave.
+3. **Campaign:** a series of skirmishes on a map, with upgrades between them.
 
 | | Skirmish test | Campaign test | Battle test |
 |---|---|---|---|
 | State | **Main focus**, playable and fun | Not built, disabled in the menu | Playable, used for balancing |
-| One game | One match, wave after wave | A series of skirmishes | One fight |
+| One game | One match, wave after wave | Conquering a ring of territories, one skirmish at a time | One battle |
 | Your fleet | The whole fleet launches again with each wave | Grows over the campaign | Up to 4 ships, free |
 | Between fights | Buy and move ships, load active weapons | Choose a passive upgrade | Retry with the same formation |
 | Ships that cross | Damage the enemy base | As in a skirmish | Leave the field |
-| You lose when | Your base reaches 0 HP | Not decided | |
-| Main fun | Placing ships and countering the enemy | Greedy or aggressive choices that build a fleet | Finding a better formation |
+| You lose when | Your base reaches 0 HP | You have no territories left | |
+| Main fun | Placing ships and countering the enemy | Choosing the next fight, between greedy and aggressive | Finding a better formation |
 | Main risk | Matches feel passive or one-sided | Rewards that push to farm or hoard scrap | |
 
 All modes share the ships, the combat rules and free placement.
@@ -27,10 +31,10 @@ All modes share the ships, the combat rules and free placement.
 |---|---|
 | [STATUS.md](STATUS.md) | One page: the current goal, the playtest table and known problems |
 | [LOG.md](LOG.md) | What was raised, tried, decided and rejected, newest first |
-| [docs/COMBAT.md](docs/COMBAT.md) | A single battle: ships, weapons, placement, rules, visuals, branches |
+| [docs/BATTLE.md](docs/BATTLE.md) | A single battle: ships, weapons, placement, rules, visuals, branches |
 | [docs/BALANCE.md](docs/BALANCE.md) | Targets, simulations, latest results, reference fights |
-| [docs/CROSSFIRE.md](docs/CROSSFIRE.md) | Skirmishes: waves, bases, scrap, shop, fog of war, opponents |
-| [docs/ROGUELITE.md](docs/ROGUELITE.md) | The campaign: passive upgrades, plans, and older ideas for a run |
+| [docs/SKIRMISH.md](docs/SKIRMISH.md) | Skirmishes: waves, bases, scrap, shop, fog of war, opponents |
+| [docs/CAMPAIGN.md](docs/CAMPAIGN.md) | The campaign: the ring map, passive upgrades, and older ideas to review |
 | [docs/archive](docs/archive) | Finished work, kept for reference only |
 | [CLAUDE.md](CLAUDE.md) | Instructions for the coding agent |
 
@@ -76,12 +80,12 @@ Run them from the project folder, with `godot --headless --path . --script` foll
 | Script | What it does | Time |
 |---|---|---|
 | `res://Tests/reference_fights.gd` | Tests the combat rules | |
-| `res://Tests/crossfire_tests.gd` | Tests the skirmish rules. With `-- --part=1/10`, one share out of 10: run them all at once to finish in 30 s | 2 min |
+| `res://Tests/skirmish_tests.gd` | Tests the skirmish rules. With `-- --part=1/10`, one share out of 10: run them all at once to finish in 30 s | 2 min |
 | `res://Simulations/run_simulation.gd` | Every fleet of 4 against every other one | 30 s |
 | `res://Simulations/run_simulation.gd -- --fleets` | Likely formations against the eight enemy fleets | |
-| `res://Simulations/run_crossfire.gd` | Scripted plans play skirmishes against each other, and a simulated player faces each opponent | 4 min |
-| `res://Simulations/run_crossfire.gd -- --upgrades` | What each active weapon, passive upgrade and Sentry is worth in one wave | 40 s |
-| `res://Simulations/run_crossfire.gd -- --fleets` | Balance with 8 ships per side | 35 s |
+| `res://Simulations/run_skirmishes.gd` | Scripted plans play skirmishes against each other, and a simulated player faces each opponent | 4 min |
+| `res://Simulations/run_skirmishes.gd -- --upgrades` | What each active weapon, passive upgrade and Sentry is worth in one wave | 40 s |
+| `res://Simulations/run_skirmishes.gd -- --fleets` | Balance with 8 ships per side | 35 s |
 | `res://Simulations/update_docs.gd` | Writes ship stats, prices and results into the docs | 1 s |
 | `res://Simulations/update_docs.gd -- --check` | Only says which of these tables are out of date | 1 s |
 

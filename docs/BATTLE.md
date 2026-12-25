@@ -1,4 +1,4 @@
-# Single battle
+# Battle
 
 What happens when two fleets meet: ships, weapons, placement, rules and visuals. Every mode uses it. Numbers are tuned in [BALANCE.md](BALANCE.md).
 
@@ -36,7 +36,7 @@ The numbers below are balanced at 4 ships against 4. Before changing them, chang
 
 ### Field
 
-- The field is 750 units wide. The two front lines start 1000 units apart in Battle test, and [further apart in skirmishes](CROSSFIRE.md#waves-and-bases). Large battles need room, so this distance stays wide. [Decided]
+- The field is 750 units wide. The two front lines start 1000 units apart in Battle test, and [further apart in skirmishes](SKIRMISH.md#waves-and-bases). Large battles need room, so this distance stays wide. [Decided]
 - On screen, the player is on the left and flies to the right. In the rules, the player moves up and the enemy moves down.
 - A ship leaves the field when it reaches the opposing side's front line. In a skirmish, it hits the base instead.
 
@@ -183,7 +183,7 @@ Instant weapons may land slightly late on screen; HP and explosions update when 
 
 ## Next
 
-Nothing before the playtest of [skirmishes](CROSSFIRE.md#next).
+Nothing before the playtest of [skirmishes](SKIRMISH.md#next).
 
 ## Later and ideas
 
@@ -230,7 +230,7 @@ The names and effects below are [Proposed].
 
 ### Active weapons
 
-A first version is in skirmishes: see [active weapons](CROSSFIRE.md#active-weapons).
+A first version is in skirmishes: see [active weapons](SKIRMISH.md#active-weapons).
 
 The player picks a weapon, then a ship, then aims (for example a laser in a straight line) and clicks to fire. [Decided in principle]
 

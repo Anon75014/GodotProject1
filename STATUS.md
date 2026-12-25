@@ -4,7 +4,7 @@ Last updated: 25 December 2026. The history is in [LOG.md](LOG.md).
 
 ## Current goal
 
-**Playtest shorter [skirmishes](docs/CROSSFIRE.md):** a fleet limit that grows with each wave, the same income for both sides, active weapons for the player only, and two new opponents, Easy and Normal.
+**Playtest [skirmishes](docs/SKIRMISH.md) without a fleet limit.** Both sides have the same income, and only the player has active weapons.
 
 ## Skirmish playtest
 
@@ -23,7 +23,8 @@ Play at least one match against Easy and Normal. Let a new player try Easy first
 - Are the last waves about placement, or about using as many weapons as possible?
 - Is Big torpedo still the obvious choice at its new price?
 - Do I want to save scrap?
-- Do waves 4 to 6 offer enough choices?
+- Is there a real choice between one more ship, active weapons and Sentries, or are ships always right?
+- Do fights stay readable, and is placing ships still fun, with 15 ships or more?
 - Can a new player beat the Easy AI and understand why?
 - Is the match the right length, and can I come back from behind?
 
@@ -31,9 +32,9 @@ Play at least one match against Easy and Normal. Let a new player try Easy first
 
 | Area | Problem |
 |---|---|
-| Skirmish | Active weapons probably [decide too much](docs/BALANCE.md#crossfire-results): opponents have nothing to spend their late scrap on |
-| Skirmish | In waves 4 to 6, two new ships take the whole income, so there is [no scrap for weapons](docs/BALANCE.md#crossfire-results) |
-| Skirmish | Normal is [harder than the three older opponents](docs/BALANCE.md#crossfire-results), despite its name |
+| Skirmish | Without a fleet limit, one more ship is [almost always the best purchase](docs/BALANCE.md#skirmish-results). Active weapons and Sentries look like traps |
+| Skirmish | The side ahead after 5 waves [usually wins](docs/BALANCE.md#skirmish-results), so coming back may be too hard |
+| Skirmish | Normal is [the hardest opponent](docs/BALANCE.md#skirmish-results), despite its name. Defender and Adapter are now easy |
 | Balance | Railguns with Bulwarks are a bit [too strong together](docs/BALANCE.md#results-average-win-rates). To watch, not to fix yet |
 | Balance | Wins are costly: many of them lose 2 or 3 ships, and draws are common. This matters if losses carry over between fights |
 | Single battle | Weapons could be easier to read, above all with many ships on screen |

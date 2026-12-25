@@ -1,6 +1,6 @@
 extends Node2D
-# The Skirmish test screen (called Crossfire in the code). The player's fleet flies from left to right.
-# The rules, prices and scouting are in crossfire_match.gd, the opponents in crossfire_ai.gd.
+# The Skirmish test screen. The player's fleet flies from left to right.
+# The rules, prices and scouting are in skirmish_match.gd, the opponents in skirmish_ai.gd.
 #
 #   base (spawn) | turrets     combat area     enemy turrets | enemy base (spawn)
 #                |                                      (in the fog)
@@ -18,8 +18,8 @@ extends Node2D
 
 const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd")
 const CombatSim = preload("res://Scenes/Battle/combat_sim.gd")
-const CrossfireMatch = preload("res://Scenes/Battle/crossfire_match.gd")
-const CrossfireAI = preload("res://Scenes/Battle/crossfire_ai.gd")
+const SkirmishMatch = preload("res://Scenes/Battle/skirmish_match.gd")
+const SkirmishAI = preload("res://Scenes/Battle/skirmish_ai.gd")
 const BattleBackground = preload("res://Scenes/Battle/battle_background.gd")
 const BattleView = preload("res://Scenes/Battle/battle_view.gd")
 const ShipView = preload("res://Scenes/Battle/ship_view.gd")
@@ -30,10 +30,10 @@ const SCREEN_SIZE := Vector2(1920, 1080)
 const BOTTOM_TOP := 730.0
 const FIELD_SCALE := BOTTOM_TOP / CombatSim.FIELD_WIDTH # Pixels per unit.
 # Both sides have the same space behind their front line. From the enemy front line to the left of the screen, in units.
-const LEFT_EDGE := (CrossfireMatch.FRONT_DISTANCE + (SCREEN_SIZE.x / FIELD_SCALE)) * 0.5
+const LEFT_EDGE := (SkirmishMatch.FRONT_DISTANCE + (SCREEN_SIZE.x / FIELD_SCALE)) * 0.5
 # Space drawn around the zones so that ships on their edge fit inside.
 const ZONE_PADDING := 55.0
-const SPAWN_WIDTH := (LEFT_EDGE - CrossfireMatch.FRONT_DISTANCE + ZONE_PADDING) * FIELD_SCALE
+const SPAWN_WIDTH := (LEFT_EDGE - SkirmishMatch.FRONT_DISTANCE + ZONE_PADDING) * FIELD_SCALE
 const MENU_LEFT := 1480.0
 
 # The bases fill the spawn areas, behind the ships.
@@ -70,7 +70,7 @@ const NIGHT_COLOR := Color(0.03, 0.04, 0.1, 0.62)
 const FOG_START := (SCREEN_SIZE.x / 2.0) - 220.0
 const FOG_THICK := (SCREEN_SIZE.x / 2.0) + 80.0
 # Ships and Sentries clear a circle around them, in units. Its edge is soft.
-const SIGHT := CrossfireMatch.TURRET_SIGHT
+const SIGHT := SkirmishMatch.TURRET_SIGHT
 const FOG_CLEAR_SHARE := 0.6
 const FOG_SPEED := 1.2 # How fast circles open and close, per second.
 const HIDDEN_HP_OPACITY := 0.45
@@ -123,7 +123,7 @@ const SHOP_TABS := {Shop.SHIPS: "Ships", Shop.ACTIVES: "Active", Shop.DEFENSE: "
 var phase := Phase.SETUP
 var paused := false
 var accumulator := 0.0
-var game: CrossfireMatch
+var game: SkirmishMatch
 var opponent_choice := ANY_OPPONENT
 var opponent_style := ""
 # What the player had bought when the match started, restored by "Play again".
@@ -134,14 +134,14 @@ var starting_turrets: Array = [] # Places.
 # The ship being dragged: {"type", "ship", "from", "at", "offset", "has_moved", "was_selected"}. "ship" is null when it
 # comes from the shop. "from" and "at" are on screen, "offset" is from the mouse to the ship, in units.
 var drag := {}
-var selected: CrossfireMatch.OwnedShip = null # Its range is shown.
+var selected: SkirmishMatch.OwnedShip = null # Its range is shown.
 var drag_view: ShipView
 var ghost: ShipView # The dragged ship, where it will spawn.
 var ghost_type := ""
 
 # The turret being placed: {"turret", "from", "at", "has_moved", "was_selected"}. "turret" is null when it comes from the shop.
 var turret_drag := {}
-var selected_turret: CrossfireMatch.Turret = null # Its range is shown.
+var selected_turret: SkirmishMatch.Turret = null # Its range is shown.
 var active_drag := {} # The active upgrade being dragged to a ship: {"type", "at"}.
 var aim := {} # The active upgrade being aimed: {"ship", "at", "elapsed"}.
 
@@ -242,7 +242,7 @@ func _add_ship_layer(with_transform: Transform2D) -> Node2D:
 
 # A side's place, in units of the battlefield.
 func _place_to_unit(place: Vector2) -> Vector2:
-	return Vector2(place.x, CrossfireMatch.FRONT_DISTANCE + place.y)
+	return Vector2(place.x, SkirmishMatch.FRONT_DISTANCE + place.y)
 
 
 # A place inside a layout layer. The enemy fleet faces the player's.
@@ -261,7 +261,7 @@ func _place_to_field(place: Vector2) -> Vector2:
 # The place under a point of the player's layout or of the spawn area.
 func _screen_to_place(point: Vector2) -> Vector2:
 	if _is_in_spawn_area(point):
-		return battle_view.screen_to_unit(point) - Vector2(0.0, CrossfireMatch.FRONT_DISTANCE)
+		return battle_view.screen_to_unit(point) - Vector2(0.0, SkirmishMatch.FRONT_DISTANCE)
 	return (layout_layers["player"].transform.affine_inverse() * point) / BattleView.ART_SCALE
 
 
@@ -304,15 +304,15 @@ func _build_ui() -> void:
 		var type = PrototypeShipData.SHIP_TYPE_ORDER[i]
 		var passive = PrototypeShipData.PASSIVES[type]
 		var active = PrototypeShipData.ACTIVES[type]
-		_build_card(Shop.SHIPS, i, type, type, SHIP_TEXTS[type], CrossfireMatch.SHIP_COST)
-		_build_card(Shop.PASSIVES, i, type, passive["name"], passive["text"], CrossfireMatch.PASSIVE_COST)
-		_build_card(Shop.ACTIVES, i, type, active["name"], active["text"], CrossfireMatch.ACTIVE_COSTS[type])
-	_build_card(Shop.DEFENSE, 0, "Turret", "Sentry", "Defends until destroyed\nThen pays the enemy %d scrap" % CrossfireMatch.TURRET_BOUNTY, CrossfireMatch.TURRET_COST)
+		_build_card(Shop.SHIPS, i, type, type, SHIP_TEXTS[type], SkirmishMatch.SHIP_COST)
+		_build_card(Shop.PASSIVES, i, type, passive["name"], passive["text"], SkirmishMatch.PASSIVE_COST)
+		_build_card(Shop.ACTIVES, i, type, active["name"], active["text"], SkirmishMatch.ACTIVE_COSTS[type])
+	_build_card(Shop.DEFENSE, 0, "Turret", "Sentry", "Defends until destroyed\nThen pays the enemy %d scrap" % SkirmishMatch.TURRET_BOUNTY, SkirmishMatch.TURRET_COST)
 
 	# Menu
 	var menu = Rect2(MENU_LEFT + 20.0, BOTTOM_TOP + 20.0, SCREEN_SIZE.x - MENU_LEFT - 40.0, 0.0)
 	opponent_select = OptionButton.new()
-	for choice in [ANY_OPPONENT] + CrossfireAI.STYLES.keys():
+	for choice in [ANY_OPPONENT] + SkirmishAI.STYLES.keys():
 		opponent_select.add_item("Opponent: %s" % choice)
 	opponent_select.position = menu.position
 	opponent_select.size = Vector2(menu.size.x, 60)
@@ -431,7 +431,7 @@ func _spawn_rect(is_player: bool) -> Rect2:
 # --- Match ---
 
 func _new_match() -> void:
-	game = CrossfireMatch.new()
+	game = SkirmishMatch.new()
 	phase = Phase.SETUP
 	paused = false
 	accumulator = 0.0
@@ -478,7 +478,7 @@ func _open_shop(tab: Shop) -> void:
 
 
 func _on_opponent_selected(index: int) -> void:
-	opponent_choice = ([ANY_OPPONENT] + CrossfireAI.STYLES.keys())[index]
+	opponent_choice = ([ANY_OPPONENT] + SkirmishAI.STYLES.keys())[index]
 
 
 func _on_start_pressed() -> void:
@@ -493,8 +493,8 @@ func _on_start_pressed() -> void:
 		starting_ships = game.player.ships.map(func(ship): return {"type": ship.type, "place": ship.place, "has_active": ship.has_active})
 		starting_passives = game.player.passives.duplicate()
 		starting_turrets = game.player.turrets.map(func(turret): return turret.place)
-		opponent_style = CrossfireAI.STYLES.keys().pick_random() if opponent_choice == ANY_OPPONENT else opponent_choice
-		game.controllers = [CrossfireAI.new(false, CrossfireAI.STYLES[opponent_style], randi())]
+		opponent_style = SkirmishAI.STYLES.keys().pick_random() if opponent_choice == ANY_OPPONENT else opponent_choice
+		game.controllers = [SkirmishAI.new(false, SkirmishAI.STYLES[opponent_style], randi())]
 		opponent_select.disabled = true
 		phase = Phase.COMBAT
 	_refresh()
@@ -595,17 +595,17 @@ func _step_match() -> void:
 		_show_base_hit(hit)
 	for turret in game.destroyed_turrets:
 		var is_mine = turret.ship.is_player
-		notices.append({"at": battle_view.unit_to_screen(Vector2(turret.ship.x, turret.ship.y)), "text": "%s +%d scrap" % ["Enemy" if is_mine else "You:", CrossfireMatch.TURRET_BOUNTY], "elapsed": 0.0})
+		notices.append({"at": battle_view.unit_to_screen(Vector2(turret.ship.x, turret.ship.y)), "text": "%s +%d scrap" % ["Enemy" if is_mine else "You:", SkirmishMatch.TURRET_BOUNTY], "elapsed": 0.0})
 	if not aim.is_empty() and not aim["ship"].is_active():
 		aim = {}
-	if game.result == CrossfireMatch.Result.NONE and game.is_wave_over():
+	if game.result == SkirmishMatch.Result.NONE and game.is_wave_over():
 		_finish_wave()
-	if game.result != CrossfireMatch.Result.NONE:
+	if game.result != SkirmishMatch.Result.NONE:
 		_finish_match()
 
 
 func _finish_wave() -> void:
-	notices.append({"at": Vector2(SPAWN_WIDTH + 130.0, BOTTOM_TOP - 10.0), "text": "+%d scrap" % CrossfireMatch.income_after(game.wave), "elapsed": 0.0})
+	notices.append({"at": Vector2(SPAWN_WIDTH + 130.0, BOTTOM_TOP - 10.0), "text": "+%d scrap" % SkirmishMatch.income_after(game.wave), "elapsed": 0.0})
 	game.skip_to_launch()
 	accumulator = 0.0
 	quiet_time = 0.0
@@ -620,7 +620,7 @@ func _hide_unseen_turrets() -> void:
 
 
 # The ship leaves with a last shot at the base, from wherever it crosses the line.
-func _show_base_hit(hit: CrossfireMatch.BaseHit) -> void:
+func _show_base_hit(hit: SkirmishMatch.BaseHit) -> void:
 	var side = "player" if hit.ship.is_player else "enemy"
 	var from = battle_view.unit_to_screen(Vector2(hit.ship.x, hit.ship.y))
 	var base = _base_rect(not hit.ship.is_player).grow(-90.0)
@@ -635,9 +635,9 @@ func _finish_match() -> void:
 	phase = Phase.RESULT
 	_cancel_drag()
 	result_title.text = {
-		CrossfireMatch.Result.PLAYER: "VICTORY",
-		CrossfireMatch.Result.ENEMY: "DEFEAT",
-		CrossfireMatch.Result.DRAW: "DRAW"
+		SkirmishMatch.Result.PLAYER: "VICTORY",
+		SkirmishMatch.Result.ENEMY: "DEFEAT",
+		SkirmishMatch.Result.DRAW: "DRAW"
 	}[game.result]
 	result_label.text = "Opponent: %s\nYour base: %d HP\nEnemy base: %d HP\nEnemy fleet: %s\nWaves: %d\n\nScrap saved for the campaign: %d" % [
 		opponent_style, _shown_hp(game.player), _shown_hp(game.enemy), _describe(game.enemy.ships),
@@ -655,10 +655,10 @@ func _refresh() -> void:
 	if phase == Phase.SETUP:
 		wave_label.text = "Prepare your first wave"
 	elif phase == Phase.BETWEEN_WAVES:
-		wave_label.text = "Prepare wave %d of %d" % [game.wave + 1, CrossfireMatch.MAX_WAVES]
+		wave_label.text = "Prepare wave %d of %d" % [game.wave + 1, SkirmishMatch.MAX_WAVES]
 	else:
-		wave_label.text = "Wave %d of %d%s" % [game.wave, CrossfireMatch.MAX_WAVES, " (paused)" if paused else ""]
-	layout_labels["player"].text = "Your fleet: %d of %d" % [game.player.ships.size(), game.fleet_limit()]
+		wave_label.text = "Wave %d of %d%s" % [game.wave, SkirmishMatch.MAX_WAVES, " (paused)" if paused else ""]
+	layout_labels["player"].text = "Your fleet: %d" % game.player.ships.size()
 	layout_labels["enemy"].text = "Enemy: hidden" if game.wave == 0 else ("Enemy: next wave" if game.player.has_scouted else "Enemy: last wave")
 
 	scrap_label.text = "%d scrap" % game.player.scrap
@@ -672,7 +672,7 @@ func _refresh() -> void:
 			node.modulate = Color.WHITE if tab == Shop.PASSIVES or _can_afford(tab) else Color(1, 1, 1, 0.35)
 	for type in price_labels[Shop.PASSIVES]:
 		var is_owned = type in game.player.passives
-		price_labels[Shop.PASSIVES][type].text = "Owned" if is_owned else "%d scrap" % CrossfireMatch.PASSIVE_COST
+		price_labels[Shop.PASSIVES][type].text = "Owned" if is_owned else "%d scrap" % SkirmishMatch.PASSIVE_COST
 		price_labels[Shop.PASSIVES][type].modulate.a = 1.0 if is_owned or game.can_buy_passive(game.player, type) else 0.35
 	for type in price_labels[Shop.ACTIVES]: # Their prices differ, so some may be too expensive.
 		var can_load = game.player.ships.any(func(ship): return ship.type == type and game.can_load_active(game.player, ship))
@@ -700,15 +700,12 @@ func _hint() -> String:
 			var known = game.enemy.last_passives.map(func(type): return PrototypeShipData.PASSIVES[type]["name"])
 			return "Improves every ship of a type, from the next wave to the end of the match.\nThe enemy has: %s" % (", ".join(known) if known else "none that you have seen")
 		Shop.ACTIVES:
-			return "Click one of your ships to load its active weapon for the next wave: %d of %d. In combat, drag from a glowing ship to aim, and release to fire." % [game.count_actives(game.player), CrossfireMatch.MAX_ACTIVES]
+			return "Click one of your ships to load its active weapon for the next wave: %d of %d. In combat, drag from a glowing ship to aim, and release to fire." % [game.count_actives(game.player), SkirmishMatch.MAX_ACTIVES]
 		Shop.DEFENSE:
 			if not _is_preparing():
 				return "Sentries can only be bought between fights."
-			return "Sentries protect your base until they are destroyed.\nClick to buy one, then drag it where you want in front of your base: %d of %d." % [game.player.turrets.size(), CrossfireMatch.MAX_TURRETS]
-	var limit = game.fleet_limit()
-	var next_limit = game.fleet_limit(game.wave + 2)
-	var room = "At most %d ships in the next wave%s." % [limit, ", then %d" % next_limit if next_limit > limit else ""]
-	return room + " Click a ship to buy it, then drag it where you want. Drag it back here to sell it."
+			return "Sentries protect your base until they are destroyed.\nClick to buy one, then drag it where you want in front of your base: %d of %d." % [game.player.turrets.size(), SkirmishMatch.MAX_TURRETS]
+	return "Buy as many ships as you can pay and place. Click a ship to buy it, then drag it where you want. Drag it back here to sell it."
 
 
 func _can_afford(tab: Shop) -> bool:
@@ -732,7 +729,7 @@ func _describe(ships: Array) -> String:
 
 
 # Rounded up, so that a base never shows 0 HP while it stands.
-func _shown_hp(side: CrossfireMatch.Fleet) -> int:
+func _shown_hp(side: SkirmishMatch.Fleet) -> int:
 	return ceili(maxf(side.base_hp, 0.0))
 
 
@@ -885,12 +882,12 @@ func _begin_drag(point: Vector2) -> void:
 		_move_drag(point)
 
 
-func _new_drag(type: String, ship: CrossfireMatch.OwnedShip, point: Vector2) -> Dictionary:
+func _new_drag(type: String, ship: SkirmishMatch.OwnedShip, point: Vector2) -> Dictionary:
 	var offset = Vector2.ZERO if ship == null else ship.place - _screen_to_place(point)
 	return {"type": type, "ship": ship, "from": point, "at": point, "offset": offset, "has_moved": false, "was_selected": false}
 
 
-func _new_turret_drag(turret: CrossfireMatch.Turret, point: Vector2) -> Dictionary:
+func _new_turret_drag(turret: SkirmishMatch.Turret, point: Vector2) -> Dictionary:
 	return {"turret": turret, "from": point, "at": point, "has_moved": false, "was_selected": false}
 
 
@@ -945,8 +942,8 @@ func _turret_place():
 	if turret_drag["at"].y >= BOTTOM_TOP:
 		return null
 	var at = battle_view.screen_to_unit(turret_drag["at"])
-	var ahead = CrossfireMatch.FRONT_DISTANCE - at.y
-	var zone = CrossfireMatch.TURRET_DEPTHS
+	var ahead = SkirmishMatch.FRONT_DISTANCE - at.y
+	var zone = SkirmishMatch.TURRET_DEPTHS
 	if ahead < zone.x - PICK_DISTANCE or ahead > zone.y + PICK_DISTANCE:
 		return null
 	return Vector2(
@@ -961,7 +958,7 @@ func _finish_other_drags(point: Vector2) -> void:
 		var place = _turret_place()
 		if not turret_drag["has_moved"]:
 			if turret == null:
-				var zone = CrossfireMatch.TURRET_DEPTHS
+				var zone = SkirmishMatch.TURRET_DEPTHS
 				place = Placement.find_free(game.player.turrets.map(func(other): return other.place), -zone.y, -zone.x)
 				selected_turret = null if place == null else game.buy_turret(game.player, place)
 			elif turret_drag["was_selected"]:
@@ -1038,7 +1035,7 @@ func _buy_in_free_place(type: String) -> void:
 		selected = game.buy(game.player, type, place)
 
 
-func _click_ship(ship: CrossfireMatch.OwnedShip) -> void:
+func _click_ship(ship: SkirmishMatch.OwnedShip) -> void:
 	if drag["was_selected"]:
 		selected = null
 	if shop == Shop.ACTIVES:
@@ -1143,9 +1140,9 @@ func _draw_base(side: String, is_player: bool) -> void:
 
 
 # Under the number at the top. It empties towards the edge of the screen, and stays above the fog.
-func _draw_base_bar(side: String, fleet: CrossfireMatch.Fleet) -> void:
+func _draw_base_bar(side: String, fleet: SkirmishMatch.Fleet) -> void:
 	var bar = BASE_BAR
-	var filled = bar.size.x * maxf(fleet.base_hp, 0.0) / CrossfireMatch.BASE_HP
+	var filled = bar.size.x * maxf(fleet.base_hp, 0.0) / SkirmishMatch.BASE_HP
 	var left = bar.position.x
 	var opacity = 1.0 if fleet.is_player else _enemy_hp_opacity()
 	if not fleet.is_player:
@@ -1199,9 +1196,9 @@ func _draw_turret_zone() -> void:
 	if not _is_preparing():
 		return
 	if shop == Shop.DEFENSE or not turret_drag.is_empty():
-		var zone = CrossfireMatch.TURRET_DEPTHS
-		var from = battle_view.unit_to_screen(Vector2(0.0, CrossfireMatch.FRONT_DISTANCE - zone.x))
-		var to = battle_view.unit_to_screen(Vector2(CombatSim.FIELD_WIDTH, CrossfireMatch.FRONT_DISTANCE - zone.y))
+		var zone = SkirmishMatch.TURRET_DEPTHS
+		var from = battle_view.unit_to_screen(Vector2(0.0, SkirmishMatch.FRONT_DISTANCE - zone.x))
+		var to = battle_view.unit_to_screen(Vector2(CombatSim.FIELD_WIDTH, SkirmishMatch.FRONT_DISTANCE - zone.y))
 		draw_rect(Rect2(from, to - from).abs(), Color(0.45, 0.85, 1.0, 0.1), true)
 		draw_rect(Rect2(from, to - from).abs(), Color(0.45, 0.85, 1.0, 0.6), false, 2.0)
 	var turret = selected_turret if turret_drag.is_empty() else turret_drag["turret"]

@@ -1,8 +1,10 @@
 # Campaign
 
-A roguelite series of [skirmishes](CROSSFIRE.md). [Decided] Fleets grow over the campaign, and the greedy or aggressive choices are made here, not in skirmishes. [Decided]
+A ring-shaped map of territories held by several factions. The player chooses the next fight, and every fight is a [skirmish](SKIRMISH.md). Inspired by Total War, but with one army per faction and no recruiting on the map.
 
-Not started: skirmishes come first. Ships and combat rules are in [COMBAT.md](COMBAT.md).
+The question to answer: **is choosing the next fight interesting?**
+
+Nothing is being built yet: skirmishes come first. Ships and combat rules are in [BATTLE.md](BATTLE.md).
 
 ## Built now
 
@@ -28,17 +30,111 @@ Nothing before the [playtest of skirmishes](../STATUS.md#skirmish-playtest).
 
 ## Later and ideas
 
-### Campaign test
+### What is decided
 
-- **Three skirmishes in a row,** choosing one of three passive upgrades after each, without a map. [Proposed]
-- **Unspent scrap carries over,** to an extent. To prevent farming and hoarding: a fixed victory reward (200), plus half of the unspent scrap, up to 100. [Numbers proposed]
-- **Later skirmishes start with 3 or 4 ships** instead of 2. [Proposed]
+- A fight is always a skirmish. Ships are still bought inside it. [Decided]
+- The campaign is about choosing the next fight, with light resource management. It can set, for example, the starting scrap, the starting fleet and the base HP. [Decided]
+- Passive upgrades belong to the campaign. [Decided]
+- The greedy or aggressive choices are made here, not in skirmishes. [Decided]
+- Fleets grow over the campaign. [Decided]
+- Unspent skirmish scrap carries over, to an extent. [Decided]
+- Humans only for now. Aliens may come later, as a discovery. [Decided]
+
+### The ring
+
+The main direction. It replaces the branching map. [To test]
+
+- The map is a ring, with several factions to fight.
+- Each faction has one army, which teleports to any of its borders. If the player attacks on the left and is attacked on the right, the army can defend there.
+- If an attacker wins, it takes the territory. If the defender wins, it takes the territory the attack came from. This makes the campaign faster and attacking risky.
+- Rival factions can move, attack and conquer by themselves.
+
+So each faction always holds one unbroken piece of the ring, with two borders at most.
+
+### First rules to try [Proposed]
+
+- **Map:** 8 territories, 4 factions with 2 each. Conquering everything takes at least 6 won skirmishes.
+- **Turn:** a faction attacks left, attacks right, or fortifies. The player acts first, then each rival.
+- **Attacks:** a faction can be attacked only once per turn, and the player defends about once every 2 or 3 turns.
+- **Fights between rivals** are decided by a strength roll, not simulated.
+- **Each territory gives one bonus:** starting scrap, income, base HP or an extra starting ship.
+- **End:** a faction without territories is out. For the player, the campaign is over.
+- **After a win,** choose one of three passive upgrades.
+- **Carried-over scrap:** a fixed victory reward (200), plus half of the unspent scrap, up to 100.
+
+### Steps [Proposed]
+
+1. **Three skirmishes in a row,** with an upgrade after each, without a map.
+2. **Ring map where rivals never move:** about 6 or 7 skirmishes, like Mechabellum's solo mode.
+3. **Rivals attack and conquer.**
+4. **Two bands, inner and outer,** for more choices. Then perhaps alliances.
+
+Each step reuses the previous one, and we can stop at any of them. Keep the campaign rules separate from the graphics, as in `skirmish_match.gd`, so that campaigns can be simulated.
+
+### Suggested changes to these rules [Proposed]
+
+- **More passive upgrades before step 1.** Only three exist, so the second choice would be between two, and the third would be no choice. About 6 are needed.
+- **A reason to attack.** Winning gives one territory to the attacker or the defender alike, so waiting for rivals can be the best plan. An attacker could, for example, choose which bonus is at stake.
+- **Rivals that grow from step 2.** See the table below: with today's win rates, the campaign is almost always won.
+- **One opponent style per rival.** Aggressor, Defender and Adapter already exist. Left or right is then a choice between two kinds of fights, and not only two bonuses.
+- **A larger starting fleet later in the campaign.** It also shortens the later skirmishes.
+- **No base damage carried over at first.** Losing a territory is enough of a punishment.
+
+How the odds of one skirmish add up, from 2 territories to all 8, if every fight has the same odds. Calculated, not simulated:
+
+| Chance to win a skirmish | Chance to win the campaign | Skirmishes, on average |
+|---|---|---|
+| 50% | 25% | 12 |
+| 60% | 58% | 13 |
+| 80% | 94% | 9 |
+| 90% | 99% | 7 |
+
+### Risks to watch
+
+- **Few choices:** on a simple ring, a faction has two neighbors at most, and only one once a single rival is left.
+- **Snowballing:** a growing player still has only two borders, so the end may be too easy. Rivals must grow too, or unite against the leader.
+- **Too many defenses:** the player would no longer choose their fights.
+- **Total length:** every extra skirmish adds a lot.
+
+### Open questions
+
+- Does base damage carry over to the next fight?
+- What does each territory give, and how much?
+- How do rivals get stronger over time?
+- Does each skirmish restart with the same scrap, or with more ships later in the campaign?
+- How long should a full campaign last?
+
+### Other ideas
+
 - **Harder fights with better rewards.** [Proposed]
-- Another passive upgrade to try: a ship type changes which type it targets first.
+- Another passive upgrade: a ship type changes which type it targets first.
 
-The rest of this file was written for a run of separate fights, before skirmishes became part of the campaign. Labels there date from that time. To review before building anything.
+### Context
 
-### Run of separate fights
+Not a priority, and no story work for now. Working idea: countries on a planet agreed to fight their wars only in its metal-rich ring. The player is an ambitious general who wants to conquer the ring for their country. Territories are space stations. [Idea]
+
+### Escaped enemies [Rejected]
+
+**Why:** a skirmish ends when a base falls, and ships come back with every wave, so no enemy ever escapes from a fight. Kept here for reference:
+
+- Surviving enemies join later fleets on the map, and can spread over several of them. [Decided]
+- Sacrificing one ship to avoid a fight is allowed. Its price is facing almost the whole enemy fleet again later. [Decided]
+- The player sees which fights they joined. [Proposed]
+
+**Main risk:** good players snowball, while beginners quickly face very hard fights. Ways to limit it, all [Proposed]:
+
+- After a real fight, at most two escapees are added to any later fight. The others wait for later ones, so enemies are never erased for free.
+- A fleet skipped with a sacrifice stays together and comes back as one fight.
+- They keep their damage and pay a bounty when destroyed. The bounty is worth less than a clean win, so that letting enemies escape on purpose is never the best plan.
+- Because they are visible, the player can choose a path that avoids them.
+- Escapees from the first fights only return much later.
+- Strong players find their challenge in optional harder nodes with better rewards.
+
+### To review: ideas from before the ring
+
+Written for a run of separate fights, with a branching map, permanent ship losses, repairs, a reserve and ship XP. These rules no longer clearly fit, because fleets are rebuilt in each skirmish. **Their labels date from that time:** nothing here is decided for the campaign until it is reviewed.
+
+#### Run of separate fights
 
 The question: **how worn down is a fleet after several fights, and are the choices between fights interesting?** All numbers are proposals.
 
@@ -56,7 +152,7 @@ The question: **how worn down is a fleet after several fights, and are the choic
 
 First target: an average player wins 50 to 60% of runs, with about half the fleet left. If everyone always picks repair, wear is too high. If nobody does, it is too low.
 
-### Run structure
+#### Run structure
 
 - A run ends only when every ship is lost, including the reserve. Losing one battle does not end it. There is no flagship. [Decided]
 - Even a single damaged ship can still win a run if it is managed well. [Decided]
@@ -68,20 +164,20 @@ First target: an average player wins 50 to 60% of runs, with about half the flee
 - Fights of increasing difficulty come first; unique bosses can come later. [Decided]
 - Final fight: the Admiral, a handmade fleet reinforced by ships that escaped earlier. [Proposed]
 
-### Between and before battles
+#### Between and before battles
 
 - Recruitment is its own screen between battles. [Decided]
 - Before a battle, the inventory lists every ship the player owns, and they drag in the ones they want to use. The rest stay in reserve. [Decided]
 - Choosing who fights is a strategy, for example to give certain ships XP. [Decided]
 - Reserve ships earn no XP and do not heal for free. [Proposed]
 
-### Fleet styles
+#### Fleet styles
 
 - A player can build a small fleet of strong ships or a large fleet of weaker ones. Both must be able to win. [Decided]
 - Upgrade offers lean towards the player's fleet size: a small fleet sees more upgrades suited to a few high-quality ships. [Decided in principle]
 - Sacrificing a high-level ship that is no longer needed is a valid strategy: a kamikaze passes on part of its XP, which helps a player change fleet style during a run. [Decided in principle]
 
-### What the map shows
+#### What the map shows
 
 These rules apply if the run has a map. With a simple choice of fights, the same idea holds: a general picture, not every detail.
 
@@ -103,22 +199,7 @@ The closer the fight, the more the player sees [Proposed]:
 - The boss and the richest path often call for different builds. [Proposed]
 - Higher difficulties hide more. [Proposed]
 
-### Escaped enemies
-
-- Surviving enemies join later fleets on the map, and can spread over several of them. [Decided]
-- Sacrificing one ship to avoid a fight is allowed. Its price is facing almost the whole enemy fleet again later. [Decided]
-- The player sees which fights they joined. [Proposed]
-
-**Main risk:** good players snowball, while beginners quickly face very hard fights. Ways to limit it, all [Proposed]:
-
-- After a real fight, at most two escapees are added to any later fight. The others wait for later ones, so enemies are never erased for free.
-- A fleet skipped with a sacrifice stays together and comes back as one fight.
-- They keep their damage and pay a bounty when destroyed. The bounty is worth less than a clean win, so that letting enemies escape on purpose is never the best plan.
-- Because they are visible, the player can choose a path that avoids them.
-- Escapees from the first fights only return much later.
-- Strong players find their challenge in optional harder nodes with better rewards.
-
-### Levels and branches
+#### Levels and branches
 
 - Ships gain XP and level up, raising HP and damage. [Decided]
 - XP is shared equally by every ship that fought and survived, plus a small role bonus. [Proposed]
@@ -129,7 +210,7 @@ The closer the fight, the more the player sees [Proposed]:
 - Recruitment sometimes offers a ship that already has its branch, for more scrap, so that large fleets can buy specialists. [Proposed]
 - Maximum level 3. [Proposed, but probably too low for a small elite fleet]
 
-### Losses, repairs and scrap
+#### Losses, repairs and scrap
 
 - A destroyed ship can be rebuilt for less than a new one, but returns to level 1. [Decided]
 - It also loses its branch, and chooses again at level 2. [Proposed]
@@ -137,7 +218,7 @@ The closer the fight, the more the player sees [Proposed]:
 - Hull damage carries over between fights. [Proposed]
 - Scrap is the single currency for repairs, ships and upgrades. [Proposed]
 
-### Open questions
+#### Older open questions
 
 - How many ships can wait in reserve?
 - How does a lone ship survive the ship type that counters it?

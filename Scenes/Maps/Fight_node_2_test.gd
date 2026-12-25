@@ -187,7 +187,7 @@ func _build_ui() -> void:
 
 	phase_label = Label.new()
 	phase_label.position = Vector2(24, 16)
-	phase_label.text = "Combat Test - Setup"
+	phase_label.text = "Battle test - Setup"
 	root.add_child(phase_label)
 
 	setup_hint_label = Label.new()
@@ -302,7 +302,7 @@ func _on_start_pressed() -> void:
 
 	phase = Phase.COMBAT
 	accumulator = 0.0
-	phase_label.text = "Combat Test - Running"
+	phase_label.text = "Battle test - Running"
 	setup_hint_label.text = "Combat is deterministic."
 	start_button.visible = false
 	result_label.visible = false
@@ -320,7 +320,7 @@ func _on_start_pressed() -> void:
 
 func _on_retry_pressed() -> void:
 	phase = Phase.SETUP
-	phase_label.text = "Combat Test - Setup"
+	phase_label.text = "Battle test - Setup"
 	setup_hint_label.text = "Recruit 4 ships, drag onto first 3 player rows. Drop on recruitment zone to remove."
 	start_button.visible = true
 	retry_button.visible = false
@@ -669,7 +669,7 @@ func _check_end_of_combat() -> void:
 		return
 
 	phase = Phase.RESULT
-	phase_label.text = "Combat Test - Result"
+	phase_label.text = "Battle test - Result"
 	setup_hint_label.text = "You can retry with the same recruited ships."
 	retry_button.visible = true
 	result_label.visible = true

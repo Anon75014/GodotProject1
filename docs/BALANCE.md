@@ -1,6 +1,6 @@
 # Balance
 
-How ship and weapon numbers are tuned, with evidence and not only by feel. The current stats are in [COMBAT.md](COMBAT.md#ships).
+How ship and weapon numbers are tuned, with evidence and not only by feel. The current stats are in [BATTLE.md](BATTLE.md#ships).
 
 Simulation finds broken numbers. It does not tell us whether a fight is fun or readable; only playing does.
 
@@ -33,7 +33,7 @@ Every fleet of 4 ships fights every other one. The side that loses fewer ships w
 400 battles per pair. Each number is the win rate of the fleet on the left.
 
 <!-- generated: triangle -->
-Measured on 2026-12-24.
+Measured on 2026-12-25.
 
 | Your fleet | Against 4 Railguns | Against 4 Torpedo ships | Against 4 Bulwarks |
 |---|---|---|---|
@@ -47,7 +47,7 @@ Measured on 2026-12-24.
 Against the 14 other ship combinations, with 100 battles per pair. Fleets of a single ship type are in bold. The win rate is all wins plus half of the draws.
 
 <!-- generated: fleets -->
-Measured on 2026-12-24.
+Measured on 2026-12-25.
 
 | Rank | Your fleet | Win rate | Wipeout | Clear | Close | Pyrrhic | Draw |
 |---|---|---|---|---|---|---|---|
@@ -76,7 +76,7 @@ Measured on 2026-12-24.
 ### Results: does placement matter between mixed fleets?
 
 <!-- generated: placement -->
-Measured on 2026-12-24.
+Measured on 2026-12-25.
 
 | How often the favorite wins | Matchups, out of 66 |
 |---|---|
@@ -88,63 +88,68 @@ Measured on 2026-12-24.
 
 Most of the almost decided matchups are Railguns with Bulwarks against a mixed fleet that has no Bulwark.
 
-### Crossfire results
+### Skirmish results
 
 The opponents and four simple plans play each other, all without active weapons. Each number is the win rate against the 8 other plans.
 
-<!-- generated: crossfire plans -->
+<!-- generated: skirmish plans -->
 Measured on 2026-12-25. 6 matches per pair of plans.
 
 | Plan | Win rate |
 |---|---|
-| Normal | 90% |
-| Defender | 72% |
-| Even mix of the three ships, never adapts | 69% |
-| Adapter | 68% |
-| Aggressor | 65% |
-| Only Torpedo ships | 27% |
+| Normal | 96% |
+| Even mix of the three ships, never adapts | 80% |
+| Aggressor | 74% |
+| Defender | 59% |
+| Adapter | 52% |
+| Only Torpedo ships | 30% |
 | Only Railguns | 25% |
 | Only Bulwarks | 21% |
-| Easy | 15% |
+| Easy | 13% |
 
-- **Typical match:** 6 waves. 0% reach the longest match. Between plans that mix ship types: 8 waves.
-- **The side ahead after 5 waves** wins 84% of the time.
+- **Typical match:** 6 waves. 0% reach the longest match. Between plans that mix ship types: 6 waves.
+- **The side ahead after 5 waves** wins 93% of the time.
 <!-- end -->
 
 - **Moving ships is what makes Normal strong.** It is the only plan that does, and it buys no Sentry and sells no ship.
 - **A single ship type does not work well.**
-- **Among the five main plans only** (without Easy and the single-type fleets), Normal wins 79% of its matches, the even mix 50%, the Defender 48%, the Adapter 40% and the Aggressor 33% (24 matches each).
-- **An early lead does not decide a match between good plans.** The figure above includes very unequal ones. Between the five main plans (60 matches), the side ahead after 5 waves wins 58% of the time.
+- **Among the five main plans only** (without Easy and the single-type fleets), Normal wins 92% of its matches, the even mix 75%, the Aggressor 52%, the Defender 23% and the Adapter 8% (24 matches each). Sentries and sold ships cost scrap that would otherwise buy ships.
+- **An early lead now often decides the match.** Between the five main plans, the side ahead after 5 waves wins 79% of the time (58 matches), against 58% when each wave had a fleet limit.
 
-**How hard each opponent is.** The simulated player uses the fleets of the Aggressor, the Defender and the Adapter, without Sentries. It loads active weapons with scrap that no later ship needs, and fires as soon as two ships are in reach.
+**How hard each opponent is.** The simulated player uses the fleets of the Aggressor, the Defender and the Adapter, without Sentries. It buys only ships, or loads two active weapons per wave once it has 10 or 5 ships and buys ships with the rest. It fires as soon as two ships are in reach.
 
-<!-- generated: crossfire opponents -->
-Measured on 2026-12-25. 36 matches per number. The first two columns are win rates of the simulated player.
+<!-- generated: skirmish opponents -->
+Measured on 2026-12-25. 24 matches per win rate.
 
-| Opponent | Without active weapons | With active weapons | Waves, without | Waves, with |
-|---|---|---|---|---|
-| Easy | 100% | 100% | 5.9 | 5.7 |
-| Normal | 31% | 81% | 8.3 | 7.9 |
-| Aggressor | 61% | 100% | 8.3 | 7.9 |
-| Defender | 51% | 97% | 8.2 | 8.1 |
-| Adapter | 47% | 89% | 9.1 | 8.1 |
+| Win rate against | Ships only | Weapons from 10 ships | Weapons from 5 ships |
+|---|---|---|---|
+| Easy | 96% | 96% | 83% |
+| Normal | 29% | 0% | 0% |
+| Aggressor | 46% | 25% | 0% |
+| Defender | 92% | 88% | 0% |
+| Adapter | 90% | 92% | 0% |
 
-- **Active weapons bought per wave:** 1.0 in waves 1 to 3, 0.0 in waves 4 to 6, 2.0 later.
-- **Scrap left at the end,** typically: 675 without active weapons, 280 with them.
+| The simulated player has | Ships only | Weapons from 10 ships | Weapons from 5 ships |
+|---|---|---|---|
+| Ships in wave 4 | 8 | 8 | 6 |
+| Ships in wave 8 | 15 | 12 | 10 |
+| Scrap left at the end | 205 | 85 | 65 |
+| Active weapons per wave, from wave 4 | 0.0 | 0.8 | 2.0 |
+
+Average number of waves: Easy 5.2, Normal 6.7, Aggressor 6.9, Defender 7.2, Adapter 6.9.
 <!-- end -->
 
-- **Active weapons decide the match.** Against the four opponents other than Easy, they raise the win rate from 48% to 92%. A simulated player behind after 5 waves still wins 58 times out of 70, against 18 out of 76 without them.
-- **Normal is the hardest opponent,** ahead of the three older ones.
-- **Easy never wins,** even against a player without active weapons.
-- **Waves 4 to 6 have no active weapon,** because two new ships take the whole income.
-- **Opponents end with about 650 scrap** that they have nothing to spend on.
-- A real player can do better or worse than this one, which never moves its ships.
+- **Ships are almost always the best purchase.** Active weapons bought early lose every match except against Easy. Against the four other opponents, ships alone win 64%, weapons from 10 ships 51%, and weapons from 5 ships 0%. A ship comes back with every wave; a weapon is used once.
+- **With the fleet limit, it was the opposite:** weapons raised the win rate from 48% to 92%, because scrap had no other use. The limit is what made them worth buying.
+- **Normal is the hardest opponent.** Defender and Adapter are now easy, because they spend scrap on Sentries or on selling ships.
+- **Opponents no longer pile up scrap.** They end with about 230, against 650 with the limit.
+- A real player can do better or worse than this one, which never moves its ships and does not wait for the best shot.
 
 ### What upgrades and Sentries are worth
 
-One wave between two full fleets of the same ships: 4 Railguns, 3 Torpedo ships and 3 Bulwarks. Only one side has the upgrade.
+One wave between two fleets of the same 10 ships: 4 Railguns, 3 Torpedo ships and 3 Bulwarks. Only one side has the upgrade.
 
-<!-- generated: crossfire upgrades -->
+<!-- generated: skirmish upgrades -->
 Measured on 2026-12-25. 80 waves per row.
 
 | Your side has | Win rate | Ships lost | Ships destroyed | Damage to your base | Damage to the enemy base |
@@ -171,7 +176,7 @@ Measured on 2026-12-25. 80 waves per row.
 
 **With 8 ships per side,** the balance holds:
 
-<!-- generated: crossfire fleets -->
+<!-- generated: skirmish fleets -->
 Measured on 2026-12-25. The 15 fleets win 40% to 59% of their battles. Railguns beat Torpedo ships 100% of the time, Torpedo ships beat Bulwarks 100% of the time, Bulwarks beat Railguns 100% of the time.
 <!-- end -->
 
@@ -209,7 +214,7 @@ An early test of different incomes per ship type, before upgrades existed. Ships
 
 ### Reference fights
 
-These fights are automated tests in `Tests/reference_fights.gd`. Each is tested at battle pace 0.75, 1 and 1.25, along with the example solutions of the [enemy fleets](COMBAT.md#enemy-fleets).
+These fights are automated tests in `Tests/reference_fights.gd`. Each is tested at battle pace 0.75, 1 and 1.25, along with the example solutions of the [enemy fleets](BATTLE.md#enemy-fleets).
 
 Ships are written as column and row of a **former grid**: `B31` is a Bulwark in column 3, row 1. The 5 columns are centered at 75, 225, 375, 525 and 675 units from the left, and rows are 110 units apart. Row 1 is on the front line.
 
@@ -251,7 +256,7 @@ A good or bad cell is a reason to look closer, not a reason to change a stat.
 
 ## Next
 
-All on hold while Crossfire is the focus. In a base battle or a run, ships and HP lost matter more than a simple win rate.
+All on hold while skirmishes are the focus. In a skirmish or a campaign, ships and HP lost matter more than a simple win rate.
 
 ### How hard is each enemy fleet?
 
@@ -325,7 +330,7 @@ These three points are proposals.
 
 ### Comparing branches
 
-For each [branch](COMBAT.md#branches), all at the same level:
+For each [branch](BATTLE.md#branches), all at the same level:
 
 1. **Same fleet, one ship changed.** Replace one ship with each of its three branches and compare win rates. All three should beat the base ship.
 2. **A reason to exist.** Each branch should be the best choice in some fleets. Veteran should not be the best choice in most of them.

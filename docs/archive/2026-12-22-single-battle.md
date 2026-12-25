@@ -1,6 +1,6 @@
 # Single battle: 22 and 23 December 2026
 
-Archive: how the combat rules were reached. The current rules are in [COMBAT.md](../COMBAT.md), and later changes in [LOG.md](../../LOG.md). Numbers here are those of the time.
+Archive: how the combat rules were reached. The current rules are in [BATTLE.md](../BATTLE.md), and later changes in [LOG.md](../../LOG.md). Numbers here are those of the time.
 
 ## Changes
 
