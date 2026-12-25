@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Ring campaign map</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Pixelify+Sans:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f3eefc;--soft:#b9aed0;--pane:#1c1530ee;--line:#4a3d6b}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#0f0a1d;color:var(--ink);font:16px/1.45 "Atkinson Hyperlegible",Verdana,sans-serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas.drag{cursor:grabbing}
+h1,h2,button{font-family:"Pixelify Sans","Atkinson Hyperlegible",sans-serif;font-weight:600;margin:0}
+header{position:fixed;top:14px;left:16px;pointer-events:none;background:var(--pane);padding:8px 14px 10px}
+h1{font-size:clamp(24px,3.4vw,36px);line-height:1.05}
+header p{margin:4px 0 0;font-size:14px;color:var(--soft);max-width:19em}
+button{font-size:16px;color:var(--ink);background:var(--pane);border:2px solid var(--line);min-height:44px;min-width:44px;padding:4px 14px;cursor:pointer}
+button:hover{background:#332752}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:#1c1530;border-color:var(--ink)}
+nav{position:fixed;top:14px;right:16px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#zoom{position:fixed;right:16px;bottom:16px;display:grid;gap:8px}
+#zoom button{font-size:24px;padding:0}
+section{position:fixed;left:16px;bottom:16px;width:330px;background:var(--pane);border:2px solid var(--line);padding:14px 16px}
+section h2{font-size:24px;line-height:1.1}
+.own{display:flex;align-items:center;gap:8px;margin:5px 0 8px;font-size:15px}
+.own i{width:14px;height:14px;flex:none}
+section p{margin:0 0 6px;font-size:15px}
+#next{color:var(--soft)}
+.step{display:flex;gap:8px;margin-top:10px}.step button{flex:1;font-size:15px;padding:4px 6px}
+@media(max-width:700px){header p{display:none}header{top:6px;left:12px;padding:4px 10px}
+ nav{top:50px;left:12px;right:12px;justify-content:flex-start}nav button{padding:4px 11px}
+ section{left:8px;right:8px;bottom:8px;width:auto;padding:10px 12px}#zoom{bottom:auto;top:106px;right:12px}
+ .step{margin-top:6px}}
+</style></head><body>
+<canvas id="map" aria-label="Map of the artificial ring around the planet. Use the buttons in the panel to move between territories."></canvas>
+<header><h1>Ring campaign map</h1><p id="note">Visual draft. Names, owners and bonuses are placeholders.</p></header>
+<nav><button id="arc" aria-pressed="true">Your arc</button><button id="all" aria-pressed="false">Whole ring</button><button id="fog" aria-pressed="true">Fog of war</button></nav>
+<div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
+<section aria-live="polite"><h2 id="name"></h2><div class="own"><i id="chip"></i><span id="who"></span></div><p id="what"></p><p id="next"></p>
+<div class="step"><button id="prev">◀ Next left</button><button id="succ">Next right ▶</button></div></section>
+<script>
+{
+const $=i=>document.getElementById(i), D=Math.PI/180, TAU=Math.PI*2;
+// ---------- Data. "off" is the angle from the top of the ring, in degrees, clockwise ----------
+const F={jun:{n:'Junta',c:'#4cc3ff',s:'Torpedo rush'},
+ yua:{n:'Yuan',c:'#ff5c50',s:'Patient, many Sentries'},
+ com:{n:'Commune',c:'#ffc145',s:'Changes its fleet every wave'},
+ bar:{n:'Baraza',c:'#55d68b',s:'Bulwark convoys'}}, ME='jun';
+const K={Mine:{img:0,b:'More scrap after each fight.'},Fortress:{img:1,b:'More base HP.'},
+ Shipyard:{img:2,b:'An extra starting ship.'},Laboratory:{img:3,b:'Cheaper research.'}};
+const T=[['jun','Mine',-22.5],['jun','Fortress',22.5],['yua','Shipyard',67.5],['yua','Laboratory',112.5],
+ ['com','Mine',157.5],['com','Fortress',202.5],['bar','Shipyard',247.5],['bar','Laboratory',292.5]]
+ .map(([f,k,off],i)=>({f,k,off,i,r:1510,size:450,img:K[k].img,name:k,main:1}));
+const S=[
+ {name:'Orbital command',img:4,off:0,r:1510,size:470,f:'jun',cap:1,t:'Your main building. All research happens here.'},
+ {name:'Giant headquarters',img:5,off:90,r:1510,size:470,f:'yua',cap:1,t:'Main station of Yuan.'},
+ {name:'Luxury colony',img:6,off:180,r:1510,size:470,f:'com',cap:1,t:'Main station of Commune: gardens and pools with a view of the planet.'},
+ {name:'Communications relay',img:7,off:270,r:1510,size:470,f:'bar',cap:1,t:'Main station of Baraza.'},
+ {name:'Cargo trading',img:8,off:-11,r:1790,size:270,f:'jun',t:'Sorts the rocks that tugs bring down from the natural ring.'},
+ {name:'Nuclear power',img:9,off:79,r:1790,size:270,f:'yua',t:'Energy for the outer docks.'},
+ {name:'Research science',img:10,off:281,r:1290,size:270,f:'bar',t:'Telescopes on the planet side.'},
+ {name:'Planetary defence platform',img:11,off:135,r:1510,size:400,f:'com',t:'Guards the bridge into Commune. Its giant cannon would suit a final boss.'},
+ {name:'Old colony ship',img:12,off:35,r:1930,size:430,f:0,t:'One of the ships that came from Earth. Every faction claims it: a neutral prize.'},
+ {name:'Deep space outpost',img:13,off:-29,r:2230,size:290,f:0,t:'A small remote post in the natural ring.'},
+ {name:'Abandoned station',img:14,off:5,r:2190,size:310,f:0,t:'No bonus at first. You could pay scrap to repair it.'}];
+const all=[...T,...S];
+const norm=o=>((o+180)%360+360)%360-180;
+const seen=o=>Math.abs(norm(o))<=90.5?(Math.abs(norm(o))<=45.5?2:1):0;   // 2 yours, 1 neighbour, 0 dark
+const pos=(r,off)=>[r*Math.sin(off*D),-r*Math.cos(off*D)];
+for(const o of all){[o.x,o.y]=pos(o.r,o.off);o.see=seen(o.off)}
+all.sort((a,b)=>a.y-b.y);
+let seed=11;const R=()=>(seed=seed*16807%2147483647)/2147483647, rr=(a,b)=>a+(b-a)*R();
+// ---------- Ring structure: three tracks of stepped plates for each territory ----------
+const arcPoly=(p,pts)=>{pts.forEach((q,i)=>{const[x,y]=pos(q[0],q[1]);i?p.lineTo(x,y):p.moveTo(x,y)});p.closePath()};
+const tracks=[[1275,1345,14],[1425,1595,26],[1675,1745,18]];
+for(const t of T){
+ const a=t.off-22.5+(t.i%2?.5:2),b=t.off+22.5-(t.i%2?2:.5);
+ t.plate=new Path2D;t.seams=new Path2D;t.deck=new Path2D;t.bridge=new Path2D;t.lights=[];t.area=new Path2D;
+ for(const[r0,r1,j]of tracks){
+  let from=a;
+  while(from<b-1){
+   let to=Math.min(b,from+rr(9,17)); if(b-to<4)to=b;
+   const top=[],bot=[];let u=0,v=0;
+   for(let q=from;q<to-.01;){const n=Math.min(to,q+rr(.9,2.1));
+    u=Math.round(rr(-j,j)/7)*7;v=Math.round(rr(-j,j)/7)*7;
+    if(j===26&&(Math.abs(q-t.off)<8||Math.abs(norm(q-Math.round(t.off/90)*90))<7)){u+=35;v-=35}
+    for(let z=q;z<n;z+=.5){top.push([r1+u,z]);bot.push([r0+v,z])}
+    top.push([r1+u,n]);bot.push([r0+v,n]);
+    const[x,y]=pos(r0+v,n),[X,Y]=pos(r1+u,n);t.seams.moveTo(x,y);t.seams.lineTo(X,Y);
+    if(R()<.6)arcPoly(t.deck,[[r0+18,q+.2],[r1-18,q+.2],[r1-18,n-.2],[r0+18,n-.2]]);
+    for(let k=0;k<3;k++)if(R()<.75)t.lights.push([...pos(rr(r0+4,r1-4),rr(q,n)),R()<.45]);
+    q=n}
+   arcPoly(t.plate,[...top,...bot.reverse()]);
+   from=to+(R()<.55&&to<b?rr(.5,1.1):0)}
+ }
+ for(const[r0,r1]of[[1335,1440],[1585,1690]])for(let k=0;k<4;k++){const c=a+3+(b-a-6)*(k+rr(.15,.85))/4,w=rr(.35,.8);
+  arcPoly(t.bridge,[[r0,c-w],[r1,c-w],[r1,c+w],[r0,c+w]])}
+ const ar=[];for(let q=t.off-22.5;q<=t.off+22.5;q+=1.5)ar.push([1790,q]);for(let q=t.off+22.5;q>=t.off-22.5;q-=1.5)ar.push([1232,q]);arcPoly(t.area,ar)}
+const links=new Path2D;for(let i=0;i<8;i++){const c=i*45;for(const r of i%2?[1510]:[1310,1510,1710])arcPoly(links,[[r-13,c-2.6],[r+13,c-2.6],[r+13,c+2.6],[r-13,c+2.6]])}
+const cables=[];for(let i=0;i<24;i++)cables.push(i*15+rr(1,9));
+// ---------- Natural ring ----------
+const bands=[[2010,2190,'#5d4438'],[2205,2420,'#7a5b45'],[2475,2690,'#6a4c40'],[2705,2830,'#4a3536']];
+const rocks=[];for(let i=0;i<4200;i++){const b=bands[i%4],r=rr(b[0],b[1]),z=R();rocks.push([r,rr(0,360),z>.985?rr(16,30):z>.8?rr(7,13):rr(2.5,6),['#c79a72','#a37a5e','#e0b98c','#82604f'][i%7%4],rr(0,TAU)])}
+const stars=[];for(let i=0;i<420;i++)stars.push([R(),R(),R()<.08?2:1,rr(.25,.95),R()<.2?'#ffc9e6':R()<.3?'#a9d8ff':'#fff']);
+const ships=[];for(let i=0;i<46;i++)ships.push([[1385,1635,1770,1220][i%4]+rr(-14,14),rr(0,360),(i%2?1:-1)*rr(.25,.6)]);
+// ---------- Planet ----------
+const planet=document.createElement('canvas');{const N=560;planet.width=planet.height=N;const c=planet.getContext('2d'),im=c.createImageData(N,N),g=[];
+ for(let i=0;i<65536;i++)g.push(R());const h=(x,y)=>g[(x&255)+(y&255)*256];
+ const vn=(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let u=x-i,v=y-j;u*=u*(3-2*u);v*=v*(3-2*v);return(h(i,j)*(1-u)+h(i+1,j)*u)*(1-v)+(h(i,j+1)*(1-u)+h(i+1,j+1)*u)*v};
+ const fb=(x,y)=>{let s=0,a=.5;for(let o=0;o<5;o++){s+=a*vn(x,y);x=x*2+17;y=y*2+31;a*=.5}return s};
+ const pal=[[17,58,110],[23,88,142],[40,132,170],[214,190,132],[84,140,78],[56,108,70],[126,112,84]];
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){const u=(x-N/2)/(N/2),v=(y-N/2)/(N/2),d=u*u+v*v;if(d>1)continue;
+  const z=Math.sqrt(1-d),k=1+.55*(1-z),n=fb(u*k*3.2+9,v*k*3.2+4),cl=fb(u*k*5+60+n*2,v*k*3.6+20);
+  const di=((x+y)&1)*.012,m=n+di;let c3=pal[m<.42?0:m<.475?1:m<.5?2:m<.512?3:m<.57?4:m<.63?5:6];
+  if(cl+di>.575)c3=[232,240,246];else if(cl+di>.545)c3=c3.map(q=>(q+215)/2);
+  const l=Math.max(.16,Math.min(1.1,.42+.62*z*.55-u*.32-v*.42)),q=Math.round(l*9)/9,o=(x+y*N)*4;
+  im.data[o]=c3[0]*q;im.data[o+1]=c3[1]*q;im.data[o+2]=c3[2]*q+10;im.data[o+3]=255}
+ c.putImageData(im,0,0)}
+// ---------- Stations ----------
+// Loaded from the project, not stored here: their licence forbids sharing them, so most are not in Git.
+// A missing picture becomes a plain hull with the station's initial.
+const FOLDER='../../Assets/Bases/',FILES=['industrial_mining_station','military_defence_station','massive_shipyard_station','advanced_research_complex',
+ 'orbital_command_station','giant_interstellar_headquarters','luxury_space_colony','communications_relay_station','cargo_trading_station','nuclear_power_station',
+ 'research_science_station','planetary_defence_platform','massive_circular_ring_station','deep_space_outpost','abandoned_space_station'];
+let sheet,dark;
+const load=n=>new Promise(ok=>{const i=new Image;i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=FOLDER+n+'.png'});
+function hull(c,x,y,letter){const oct=(r,f)=>{c.beginPath();for(let k=0;k<8;k++){const a=(k+.5)*TAU/8;c.lineTo(x+128+r*Math.cos(a),y+128+r*Math.sin(a))}c.closePath();c.fillStyle=f;c.fill()};
+ c.fillStyle='#39405a';c.fillRect(x+14,y+112,228,32);c.fillRect(x+112,y+14,32,228);oct(96,'#1c2036');oct(88,'#8d97b3');oct(72,'#4a5270');
+ c.fillStyle='#f3eefc';c.font='600 92px "Pixelify Sans",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(letter,x+128,y+132)}
+Promise.all(FILES.map(async n=>await load(n)||(n==='orbital_command_station'?load('Base_1'):null))).then(async pics=>{   // Base_1 is the same picture
+ await document.fonts?.ready;const c2=()=>{const c=document.createElement('canvas');c.width=c.height=1024;return c};
+ const a=c2(),c=a.getContext('2d');c.imageSmoothingEnabled=false;
+ pics.forEach((p,i)=>{const x=i%4*256,y=(i>>2)*256;p?c.drawImage(p,x,y,256,256):hull(c,x,y,all.find(o=>o.img===i).name[0])});
+ dark=c2();const d=dark.getContext('2d');d.drawImage(a,0,0);d.globalCompositeOperation='source-atop';d.fillStyle='#2b2146f0';d.fillRect(0,0,1024,1024);
+ const no=pics.filter(p=>!p).length;if(no)$('note').textContent=`${no} of ${pics.length} station pictures are missing from Assets/Bases, so initials replace them.`;
+ sheet=a;dirty=1});
+// ---------- Camera ----------
+const cv=$('map'),g=cv.getContext('2d'),low=document.createElement('canvas'),L=low.getContext('2d');
+let W=0,H=0,P=1,cam={x:0,y:-1700,s:.4},goal=null,fog=true,sel=T[0],dirty=1,view='arc',clock=0;
+const slim=()=>W<=700;
+function fit(v){if(v==='all'){const s=slim()?Math.min(W/5760,(H-330)/4300):Math.min(W/5760,H/5760);return{x:0,y:slim()?(H/2-(100+(H-300)/2))/s:0,s}}
+ const s=slim()?W/1700:Math.max(.2,Math.min(W/3150,H/1700));return slim()?{x:0,y:-1640+85/s,s}:{x:-90/s,y:-1730+H*.17/s,s}}
+function go(v){view=v;goal=fit(v);marks()}
+function marks(){$('arc').setAttribute('aria-pressed',view==='arc');$('all').setAttribute('aria-pressed',view==='all');$('fog').setAttribute('aria-pressed',fog)}
+const calm=matchMedia('(prefers-reduced-motion:reduce)');
+function resize(){W=innerWidth;H=innerHeight;P=Math.min(2,devicePixelRatio||1);cv.width=W*P;cv.height=H*P;low.width=Math.ceil(W/PX);low.height=Math.ceil(H/PX);if(view)cam=fit(view);dirty=1}
+const PX=1.75;
+const scr=(x,y)=>[(x-cam.x)*cam.s+W/2,(y-cam.y)*cam.s+H/2],wor=(x,y)=>[(x-W/2)/cam.s+cam.x,(y-H/2)/cam.s+cam.y];
+const sizeOf=o=>Math.max(o.size*cam.s,o.main?(slim()?46:74):o.cap?(slim()?40:66):(slim()?24:40));
+const vis=o=>!fog||o.see>0;
+function scene(){
+ const w=low.width,h=low.height,s=cam.s/PX;L.setTransform(1,0,0,1,0,0);L.globalAlpha=1;
+ const bg=L.createLinearGradient(0,0,w,h);bg.addColorStop(0,'#2a1740');bg.addColorStop(.5,'#160f2a');bg.addColorStop(1,'#0d0a1a');L.fillStyle=bg;L.fillRect(0,0,w,h);
+ for(const[x,y,z,a,c]of stars){L.globalAlpha=a;L.fillStyle=c;L.fillRect(((x*w-cam.x*s*.05)%w+w)%w|0,((y*h-cam.y*s*.05)%h+h)%h|0,z,z)}L.globalAlpha=1;
+ L.setTransform(s,0,0,s,w/2-cam.x*s,h/2-cam.y*s);
+ // natural ring
+ for(const[a,b,c]of bands){L.beginPath();L.arc(0,0,(a+b)/2,0,TAU);L.lineWidth=b-a;L.strokeStyle=c;L.globalAlpha=.5;L.stroke();
+  for(let k=0;k<4;k++){L.beginPath();L.arc(0,0,a+(b-a)*(k+.5)/4,0,TAU);L.lineWidth=(b-a)/11;L.globalAlpha=.28;L.strokeStyle=k%2?'#e3b88a':'#2c1d26';L.stroke()}}
+ L.globalAlpha=1;const[x0,y0]=wor(-30,-30),[x1,y1]=wor(W+30,H+30),min=.55/s;
+ for(const[r,a,z,c,t]of rocks){const[x,y]=pos(r,a+clock*.0000026*(3200-r));if(x<x0||x>x1||y<y0||y>y1)continue;
+  if(z<min*1.4){L.fillStyle=c;const q=min*1.5;L.fillRect(x,y,q,q);continue}
+  L.beginPath();for(let k=0;k<7;k++){const u=t+k*TAU/7,m=z*(k%2?1:.76);k?L.lineTo(x+Math.cos(u)*m,y+Math.sin(u)*m):L.moveTo(x+Math.cos(u)*m,y+Math.sin(u)*m)}L.closePath();L.fillStyle='#3a2830';L.fill();
+  L.beginPath();L.arc(x-z*.18,y-z*.2,z*.66,0,TAU);L.fillStyle=c;L.fill()}
+ // planet and its air
+ const air=L.createRadialGradient(0,0,960,0,0,1190);air.addColorStop(0,'#7fe0ffcc');air.addColorStop(.22,'#56b8ff88');air.addColorStop(1,'#3a6cff00');L.fillStyle=air;L.beginPath();L.arc(0,0,1190,0,TAU);L.fill();
+ L.imageSmoothingEnabled=s<.25;L.drawImage(planet,-1000,-1000,2000,2000);
+ // hanging cables
+ for(const a of cables){const[x,y]=pos(1285,a),[X,Y]=pos(1055,a),gr=L.createLinearGradient(x,y,X,Y);gr.addColorStop(0,'#fff6cf');gr.addColorStop(1,'#8fe6ff66');
+  L.strokeStyle=gr;L.lineWidth=Math.max(5,.8/s);L.beginPath();L.moveTo(x,y);L.lineTo(X,Y);L.stroke();L.fillStyle='#fff6cf';L.beginPath();L.arc(X,Y,Math.max(11,1.1/s),0,TAU);L.fill()}
+ // artificial ring
+ L.fillStyle='#0b0816';L.save();L.translate(10,20);for(const t of T){L.fill(t.bridge);L.fill(t.plate)}L.restore();
+ L.fillStyle='#59607a';L.fill(links);L.strokeStyle='#a4aec6';L.lineWidth=4;L.stroke(links);
+ for(const t of T){const c=vis(t)?F[t.f].c:'#8d84a8';
+  L.fillStyle='#474d66';L.fill(t.bridge);
+  L.fillStyle='#687089';L.fill(t.plate);L.fillStyle='#4f566f';L.fill(t.deck);
+  L.globalAlpha=.3;L.fillStyle=c;L.fill(t.plate);L.globalAlpha=1;
+  L.strokeStyle='#2c3046';L.lineWidth=4;L.stroke(t.seams);
+  L.strokeStyle=c;L.lineWidth=Math.max(7,.9/s);L.stroke(t.plate);
+  const q=Math.max(7,.9/s);for(const[x,y,m]of t.lights){L.fillStyle=m?c:'#ffe9b0';L.fillRect(x,y,q,q)}}
+ for(const[r,a,v]of ships){const[x,y]=pos(r,a+clock*.001*v);L.fillStyle='#fff';const q=Math.max(9,1/s);L.fillRect(x,y,q,q)}
+}
+function draw(){
+ scene();g.setTransform(P,0,0,P,0,0);g.imageSmoothingEnabled=false;g.drawImage(low,0,0,low.width*PX,low.height*PX);
+ const s=cam.s,world=()=>g.setTransform(P*s,0,0,P*s,P*(W/2-cam.x*s),P*(H/2-cam.y*s)),flat=()=>g.setTransform(P,0,0,P,0,0);
+ // selection
+ world();if(sel.main){g.lineWidth=3/s;g.strokeStyle='#fff';g.setLineDash([14/s,8/s]);g.stroke(sel.area);g.setLineDash([]);g.fillStyle='#ffffff14';g.fill(sel.area)}
+ // night over the unexplored part
+ if(fog){const c=g.createConicGradient(-Math.PI/2,0,0),st=[[0,0],[47,0],[60,.16],[86,.2],[100,.66],[180,.78]];
+  for(const[a,o]of st){c.addColorStop(a/360,`rgba(12,8,26,${o})`);c.addColorStop(1-a/360,`rgba(12,8,26,${o})`)}
+  g.fillStyle=c;g.beginPath();g.arc(0,0,9000,0,TAU);g.arc(0,0,1040,0,TAU,true);g.fill()}
+ flat();
+ for(const o of all){const z=sizeOf(o),[x,y]=scr(o.x,o.y);o.sx=x;o.sy=y;o.z=z;if(x<-z||x>W+z||y<-z||y>H+z||!sheet)continue;
+  g.fillStyle='#07051299';g.beginPath();g.ellipse(x+z*.03,y+z*.2,z*.42,z*.24,0,0,TAU);g.fill();
+  if(o===sel&&!o.main){g.strokeStyle='#fff';g.lineWidth=3;g.setLineDash([10,6]);g.beginPath();g.ellipse(x,y,z*.56,z*.56,0,0,TAU);g.stroke();g.setLineDash([])}
+  g.imageSmoothingEnabled=z*P<330;g.imageSmoothingQuality='high';
+  g.drawImage(vis(o)?sheet:dark,o.img%4*256,(o.img>>2)*256,256,256,x-z/2,y-z/2,z,z)}
+ // where you can attack
+ for(const e of[-1,1]){const[x,y]=scr(...pos(1510,e*45)),k=Math.max(.5,Math.min(1,s*2.2));g.save();g.translate(x,y);g.rotate(e*45*D);g.scale(e*k,k);g.fillStyle='#fff';g.strokeStyle='#1c1530';g.lineWidth=5;g.lineJoin='round';
+  for(const d of[-17,5]){g.beginPath();g.moveTo(d,-20);g.lineTo(d+16,0);g.lineTo(d,20);g.lineTo(d+10,20);g.lineTo(d+26,0);g.lineTo(d+10,-20);g.closePath();g.stroke();g.fill()}g.restore()}
+ // labels
+ g.textAlign='center';g.textBaseline='middle';const used=[];
+ for(const o of[...all].sort((a,b)=>(b.main|0)*2+(b.cap|0)-(a.main|0)*2-(a.cap|0))){
+  if(!sheet||(!o.main&&s<.19&&o!==sel)||(!vis(o)&&!o.main))continue;
+  const big=o.main,fs=big?(s<.19?14:18):14;g.font=big?`600 ${fs}px "Pixelify Sans",sans-serif`:`${fs}px "Atkinson Hyperlegible",sans-serif`;
+  const tx=vis(o)?o.name:'?',w=g.measureText(tx).width+(big?26:12),h=fs+8,x=o.sx,y=o.sy+o.z*.47+h/2-2;
+  if(x+w/2<0||x-w/2>W||used.some(u=>Math.abs(u[0]-x)<(u[2]+w)/2&&Math.abs(u[1]-y)<(u[3]+h)/2))continue;used.push([x,y,w,h]);
+  g.fillStyle='#1c1530e0';g.fillRect(x-w/2,y-h/2,w,h);
+  if(big){g.fillStyle=vis(o)?F[o.f].c:'#8d84a8';g.fillRect(x-w/2,y-h/2,6,h);g.fillRect(x-w/2,y+h/2-3,w,3)}
+  g.fillStyle='#f3eefc';g.fillText(tx,x+(big?3:0),y+(big?-1:0))}
+}
+// ---------- Panel ----------
+const full=t=>vis(t)?(t.f===ME?'your '+t.name:F[t.f].n+' '+t.name):'unexplored territory';
+function show(){const o=sel,f=o.f&&F[o.f];
+ if(!vis(o)){$('name').textContent=o.main?'Unexplored territory':'Unknown station';$('chip').style.background='#8d84a8';$('who').textContent='Owner unknown';$('what').textContent='Take a territory next to it to see what is here.'}
+ else{$('name').textContent=o.name;$('chip').style.background=f?f.c:'#f3eefc';
+  $('who').textContent=!f?'Neutral':o.f===ME?f.n+' (you)':f.n+'. '+f.s;$('what').textContent=o.main?'Gives: '+K[o.k].b[0].toLowerCase()+K[o.k].b.slice(1):o.t}
+ if(o.main){const n=[T[(o.i+7)%8],T[(o.i+1)%8]];$('next').textContent=(o.f!==ME&&n.some(x=>x.f===ME)?'You can attack it now. ':'')+'Borders '+n.map(full).join(' and ')+'.'}
+ else $('next').textContent=!vis(o)?'':o.cap?'':'Scenery for now, a possible territory later.';dirty=1}
+function step(d){let i;if(sel.main)i=(sel.i+d+8)%8;else{const c=norm(sel.off);i=((Math.floor((c+45)/45)+(d>0?(c%45===0?0:1):-1))%8+8)%8}
+ sel=T[i];const s=cam.s;if(view!=='all')goal={x:sel.x,y:sel.y+(slim()?90/s:0),s:Math.max(s,.2)},view=null,marks();show()}
+// ---------- Input ----------
+function zoom(k,x=W/2,y=H/2){const[a,b]=wor(x,y),s=Math.max(.05,Math.min(1.5,cam.s*k));goal=null;cam={s,x:a-(x-W/2)/s,y:b-(y-H/2)/s};hold();view=null;marks();dirty=1}
+function hold(){const m=2700,d=Math.hypot(cam.x,cam.y);if(d>m){cam.x*=m/d;cam.y*=m/d}}
+const pt=new Map;let moved=0;
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pt.set(e.pointerId,[e.clientX,e.clientY]);if(pt.size===1)moved=0;cv.classList.add('drag')};
+cv.onpointermove=e=>{const p=pt.get(e.pointerId);if(!p)return;const q=[e.clientX,e.clientY];
+ if(pt.size===2){const o=[...pt].find(([k])=>k!==e.pointerId)[1],d0=Math.hypot(p[0]-o[0],p[1]-o[1]),d1=Math.hypot(q[0]-o[0],q[1]-o[1]);moved=99;zoom(d1/Math.max(1,d0),(q[0]+o[0])/2,(q[1]+o[1])/2)}
+ else{moved+=Math.hypot(q[0]-p[0],q[1]-p[1]);if(moved>6){goal=null;cam.x-=(q[0]-p[0])/cam.s;cam.y-=(q[1]-p[1])/cam.s;hold();if(view){view=null;marks()}dirty=1}}
+ pt.set(e.pointerId,q)};
+cv.onpointercancel=e=>{pt.delete(e.pointerId);cv.classList.remove('drag')};
+cv.onpointerup=e=>{const had=pt.delete(e.pointerId);cv.classList.remove('drag');if(!had||moved>6)return;
+ const hit=[...all].reverse().find(o=>Math.hypot(o.sx-e.clientX,o.sy-e.clientY)<Math.max(20,o.z*.42));
+ if(hit)sel=hit;else{const[x,y]=wor(e.clientX,e.clientY),r=Math.hypot(x,y);if(r<1200||r>1850)return;const a=norm(Math.atan2(x,-y)/D);sel=T.find(t=>Math.abs(norm(t.off-a))<=22.5)||sel}show()};
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),e.clientX,e.clientY)},{passive:false});
+$('arc').onclick=()=>go('arc');$('all').onclick=()=>go('all');$('fog').onclick=()=>{fog=!fog;marks();show()};
+$('zin').onclick=()=>zoom(1.35);$('zout').onclick=()=>zoom(1/1.35);$('prev').onclick=()=>step(-1);$('succ').onclick=()=>step(1);
+addEventListener('resize',resize);
+// ---------- Loop: 30 frames a second, still when motion is reduced ----------
+let last=0;function loop(t){requestAnimationFrame(loop);if(t-last<30)return;const dt=Math.min(60,t-last);last=t;
+ if(!calm.matches){clock+=dt;dirty=1}
+ if(goal){const k=calm.matches?1:1-Math.exp(-dt/190);cam.x+=(goal.x-cam.x)*k;cam.y+=(goal.y-cam.y)*k;cam.s*=Math.pow(goal.s/cam.s,k);if(Math.abs(goal.s/cam.s-1)<.002&&Math.hypot(goal.x-cam.x,goal.y-cam.y)*cam.s<.4){cam=goal;goal=null}dirty=1}
+ if(dirty){dirty=0;draw()}}
+resize();marks();show();requestAnimationFrame(loop);document.fonts?.ready.then(()=>dirty=1);
+}
+</script></body></html>
