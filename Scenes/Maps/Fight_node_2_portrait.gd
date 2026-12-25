@@ -1,5 +1,5 @@
 extends Node2D
-# The Combat Test screen, in landscape: the player's fleet flies from left to right.
+# The Battle test screen, in landscape: the player's fleet flies from left to right.
 
 const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd")
 const CombatSim = preload("res://Scenes/Battle/combat_sim.gd")

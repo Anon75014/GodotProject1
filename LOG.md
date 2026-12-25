@@ -6,7 +6,44 @@ It starts on 24 December 2026, with Crossfire. Before that, all the work was on 
 
 **Types:** *Playtest* is something noticed while playing. *Request* and *Question* come from the designer. *Decision* is settled. *Rejected* keeps the reason, so that we do not repeat the debate. *Test* is a simulation result.
 
+## 25 December 2026
+
+### Shorter skirmishes, as part of a campaign
+
+After two full playtests with a new player.
+
+| Area | Type | What was raised | Outcome |
+|---|---|---|---|
+| Crossfire | Playtest | The feedback of a new player is positive. | |
+| All | Decision | Crossfire becomes a skirmish: one battle in a larger roguelite campaign, where fleets grow. | Menu: Battle test, Skirmish test, Campaign test (disabled for now). Files and code keep the name Crossfire. |
+| Campaign | Decision | Passive upgrades, and the choice between greedy and aggressive, belong to the campaign. | Passive upgrades left the shop. Their code and tests stay. |
+| Crossfire | Decision | Only the player has active weapons, at flat prices. | Built: Shield wave 50, Piercing beam 75, Big torpedo 100. |
+| Crossfire | Rejected | Double price for the second active weapon in a wave. | Prices stay flat. |
+| Crossfire | Decision | Ships no longer earn income: it made building them the obvious best choice. | The same income for both sides: 160, then 10 more after each fight, with 300 to start. |
+| Crossfire | Decision | A fleet limit for each wave: 2, 3, 4, 6, 8, 10. | Built, with bases of 200 HP instead of 400, so that 3 or 4 fights with full fleets decide the match. |
+| Crossfire | Test | Income of 100, then 20 more each wave (branch `claude/project-thread-jgrwsk`, not merged). | Too tight: it only paid for ships until wave 7. |
+| Crossfire | Request | An Easy AI that a new player can counter: few ships, of specific types, in specific places. | Built: at most 6 ships, mostly one type, close together, never moved. |
+| Crossfire | Question | Do opponents react to where the player's ships are? | They did not, only to their types. A Normal AI now moves up to two ships per wave towards ships they counter. |
+| Crossfire | Test | Normal moved only ships that could not reach any target. | It moved almost nothing. It now also moves ships that do not directly face one, about one per wave. |
+| Campaign | Request | Show the scrap saved at the end of a match, to see whether players feel like saving. | Built. It has no effect yet. |
+| Crossfire | Test | How hard is each opponent? | Without active weapons, a simulated player wins 100% against Easy, 31% against Normal and about half against the others. With them, 81% against Normal and 89% or more against the others. Matches last 8 waves, and 6 against Easy. |
+| Project | Test | The skirmish tests took 2 minutes on one core. | They can now run in parts at the same time, in under 30 s. |
+
 ## 24 December 2026
+
+### The next wave waits for the end of the fight
+
+| Area | Type | What was raised | Outcome |
+|---|---|---|---|
+| Crossfire | Playtest | Ships of the next wave appear in the spawn area too early. | They now appear once the fight is over and its last effects are gone. During a fight, buying, moving and loading upgrades happen in the small layout. |
+| Crossfire | Request | Sentries should be bought between fights only, with a click or by dragging. | Done. This is a limit of the screen, not a rule: opponents already shop after the fight. |
+
+### Buying with a click
+
+| Area | Type | What was raised | Outcome |
+|---|---|---|---|
+| Crossfire | Request | Dragging a ship from its icon to the small layout is not intuitive. A click should send it to the middle of the spawn area, or to the closest free place. | Done. Dragging from the shop still works. |
+| Crossfire | Request | Ships should be movable in the spawn area as well as in the layout, and a click anywhere should hide the range. | Done. The next wave is now always shown in the spawn area, faint during a fight. |
 
 ### Different bases
 

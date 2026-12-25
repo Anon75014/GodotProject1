@@ -36,9 +36,9 @@ The numbers below are balanced at 4 ships against 4. Before changing them, chang
 
 ### Field
 
-- The field is 750 units wide. The two front lines start 1000 units apart in Combat Test, and [further apart in Crossfire](CROSSFIRE.md#waves-and-bases). Large battles need room, so this distance stays wide. [Decided]
+- The field is 750 units wide. The two front lines start 1000 units apart in Battle test, and [further apart in skirmishes](CROSSFIRE.md#waves-and-bases). Large battles need room, so this distance stays wide. [Decided]
 - On screen, the player is on the left and flies to the right. In the rules, the player moves up and the enemy moves down.
-- A ship leaves the field when it reaches the opposing side's front line. In Crossfire, it hits the base instead.
+- A ship leaves the field when it reaches the opposing side's front line. In a skirmish, it hits the base instead.
 
 Units are simulation distances, not screen pixels. Combat always uses units. The display converts them to pixels with **one scale factor** for the whole field, during both setup and battle. Changing the screen size must never change the result of a fight.
 
@@ -86,7 +86,7 @@ Each step lasts 1/60 s: move every ship and torpedo, then choose all targets, sh
 - Destroyed ships explode visually only, with no damage. This avoids chain reactions that are hard to read. [Proposed]
 - Ships never collide. When they overlap, one passes above the other. This is visual only. [Decided]
 
-### Combat Test
+### Battle test
 
 The player arranges a fleet against a visible enemy fleet and watches the two clash. **It succeeds if** the player loses, understands why, and wants to move one ship and try again.
 
@@ -152,7 +152,7 @@ Instant weapons may land slightly late on screen; HP and explosions update when 
 
 - HP is a curved bar behind the ship.
 - It is hidden at full HP, appears at the first damage and stays visible. A ship that starts a fight damaged shows it from the start.
-- In Combat Test, selecting a ship during setup shows its HP and its shield.
+- In Battle test, selecting a ship during setup shows its HP and its shield.
 
 **Shield**
 
@@ -175,7 +175,7 @@ Instant weapons may land slightly late on screen; HP and explosions update when 
 | `Scenes/Battle/placement.gd` | Snapping and spacing |
 | `Scenes/Battle/battle_view.gd` | Ships and shots on screen, shared by all modes |
 | `Scenes/Battle/ship_view.gd`, `battle_effects.gd` | Drawing of ships, shots and explosions |
-| `Scenes/Maps/Fight_node_2_portrait.gd` | The Combat Test screen. It is in landscape now, despite its name |
+| `Scenes/Maps/Fight_node_2_portrait.gd` | The Battle test screen. It is in landscape now, despite its name |
 
 - `BATTLE_PACE` in the ship data multiplies all speeds and divides all reloads, in the game and in simulations.
 - Once no more shots are possible, survivors fly on for 1 s (`END_DELAY`), then the result opens.
@@ -183,7 +183,7 @@ Instant weapons may land slightly late on screen; HP and explosions update when 
 
 ## Next
 
-Nothing before the playtest of [Crossfire](CROSSFIRE.md#next).
+Nothing before the playtest of [skirmishes](CROSSFIRE.md#next).
 
 ## Later and ideas
 
@@ -230,7 +230,7 @@ The names and effects below are [Proposed].
 
 ### Active weapons
 
-A first version is in Crossfire: see [active upgrades](CROSSFIRE.md#active-upgrades).
+A first version is in skirmishes: see [active weapons](CROSSFIRE.md#active-weapons).
 
 The player picks a weapon, then a ship, then aims (for example a laser in a straight line) and clicks to fire. [Decided in principle]
 

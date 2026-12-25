@@ -6,20 +6,20 @@ Main influences: Mechabellum (placement, counters), Direct Strike (waves and bas
 
 ## The modes
 
-**Crossfire is the main game for now.** [Decided] This can change later.
+The game is a **campaign** made of **skirmishes**: short base battles, with upgrades between them. [Decided] Skirmishes are the focus for now. The files and the code still call them Crossfire.
 
-| | Crossfire | Roguelite run | Combat Test |
+| | Skirmish test | Campaign test | Battle test |
 |---|---|---|---|
-| State | **Main focus**, playable and fun | On hold, not built | Playable, used for balancing |
-| One game | One match, with a new wave at a fixed interval | A series of separate fights | One fight |
-| Your fleet | The whole fleet launches again with each wave | Damage and losses carry over | Up to 4 ships, free |
-| Between fights | Buy ships while the battle runs | Repair, recruit or upgrade, then choose the next fight | Retry with the same formation |
-| Ships that cross | Damage the enemy base | Escape, and may return later | Leave the field |
-| You lose when | Your base reaches 0 HP | You have no ships left | |
-| Main fun | Growing an army and countering the enemy | Surviving with what is left | Finding a better formation |
-| Main risk | Matches feel passive or one-sided | Wear feels like a punishment | |
+| State | **Main focus**, playable and fun | Not built, disabled in the menu | Playable, used for balancing |
+| One game | One match, wave after wave | A series of skirmishes | One fight |
+| Your fleet | The whole fleet launches again with each wave | Grows over the campaign | Up to 4 ships, free |
+| Between fights | Buy and move ships, load active weapons | Choose a passive upgrade | Retry with the same formation |
+| Ships that cross | Damage the enemy base | As in a skirmish | Leave the field |
+| You lose when | Your base reaches 0 HP | Not decided | |
+| Main fun | Placing ships and countering the enemy | Greedy or aggressive choices that build a fleet | Finding a better formation |
+| Main risk | Matches feel passive or one-sided | Rewards that push to farm or hoard scrap | |
 
-All modes share the ships, the combat rules and free placement. The two main modes could merge later: a run where each fight is a short base battle, with an upgrade between them. [Proposed]
+All modes share the ships, the combat rules and free placement.
 
 ## Where to find things
 
@@ -29,8 +29,8 @@ All modes share the ships, the combat rules and free placement. The two main mod
 | [LOG.md](LOG.md) | What was raised, tried, decided and rejected, newest first |
 | [docs/COMBAT.md](docs/COMBAT.md) | A single battle: ships, weapons, placement, rules, visuals, branches |
 | [docs/BALANCE.md](docs/BALANCE.md) | Targets, simulations, latest results, reference fights |
-| [docs/CROSSFIRE.md](docs/CROSSFIRE.md) | Waves, bases, scrap, shop, fog of war, opponents |
-| [docs/ROGUELITE.md](docs/ROGUELITE.md) | Run structure, escaped enemies, levels and repairs |
+| [docs/CROSSFIRE.md](docs/CROSSFIRE.md) | Skirmishes: waves, bases, scrap, shop, fog of war, opponents |
+| [docs/ROGUELITE.md](docs/ROGUELITE.md) | The campaign: passive upgrades, plans, and older ideas for a run |
 | [docs/archive](docs/archive) | Finished work, kept for reference only |
 | [CLAUDE.md](CLAUDE.md) | Instructions for the coding agent |
 
@@ -54,7 +54,7 @@ All numbers can still change after a playtest, even without a label.
 
 **For the player**
 
-- **Placement decides most of a fight.** Ships fly straight and fight automatically. Active weapons, if they come, swing the close ones. [Proposed]
+- **Placement decides most of a fight.** Ships fly straight and fight automatically. Active weapons swing the close ones. [Proposed]
 - **Fights are punchy.** Fast ships, short reloads, and shots from the first seconds. [Decided]
 - **Counters are visible.** They come from physical rules the player can see, not from a table of damage and armor types. [Proposed]
 - **No luck in combat.** The same formations always give the same result. Randomness belongs in the map, rewards and enemy fleets. [Proposed]
@@ -76,11 +76,11 @@ Run them from the project folder, with `godot --headless --path . --script` foll
 | Script | What it does | Time |
 |---|---|---|
 | `res://Tests/reference_fights.gd` | Tests the combat rules | |
-| `res://Tests/crossfire_tests.gd` | Tests the Crossfire rules | 15 s |
+| `res://Tests/crossfire_tests.gd` | Tests the skirmish rules. With `-- --part=1/10`, one share out of 10: run them all at once to finish in 30 s | 2 min |
 | `res://Simulations/run_simulation.gd` | Every fleet of 4 against every other one | 30 s |
 | `res://Simulations/run_simulation.gd -- --fleets` | Likely formations against the eight enemy fleets | |
-| `res://Simulations/run_crossfire.gd` | Scripted plans play Crossfire against each other | 2 min |
-| `res://Simulations/run_crossfire.gd -- --upgrades` | What each upgrade and Sentry is worth in one wave | 40 s |
+| `res://Simulations/run_crossfire.gd` | Scripted plans play skirmishes against each other, and a simulated player faces each opponent | 4 min |
+| `res://Simulations/run_crossfire.gd -- --upgrades` | What each active weapon, passive upgrade and Sentry is worth in one wave | 40 s |
 | `res://Simulations/run_crossfire.gd -- --fleets` | Balance with 8 ships per side | 35 s |
 | `res://Simulations/update_docs.gd` | Writes ship stats, prices and results into the docs | 1 s |
 | `res://Simulations/update_docs.gd -- --check` | Only says which of these tables are out of date | 1 s |

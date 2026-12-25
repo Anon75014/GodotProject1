@@ -1,5 +1,5 @@
 extends Node2D
-# Shows a battle: ships, shots, HP and explosions. Used by Combat Test and Crossfire. Never affects combat.
+# Shows a battle: ships, shots, HP and explosions. Used by Battle test and Skirmish test. Never affects combat.
 #
 # The combat rules have the player flying up. On screen, place_landscape() turns this node so that the
 # player flies right. Texts stay upright.

@@ -1,16 +1,44 @@
-# Roguelite run
+# Campaign
 
-A run is a series of fights. Damage, experience and escaped enemies carry through it. What makes it different: **enemies that escape come back.**
+A roguelite series of [skirmishes](CROSSFIRE.md). [Decided] Fleets grow over the campaign, and the greedy or aggressive choices are made here, not in skirmishes. [Decided]
 
-On hold while Crossfire is the main game. [Decided] Ships and combat rules are in [COMBAT.md](COMBAT.md).
+Not started: skirmishes come first. Ships and combat rules are in [COMBAT.md](COMBAT.md).
 
 ## Built now
 
-Nothing playable. **Roguelite Test** is listed in the start menu but disabled. The files of an old branching map are kept in the project, and are no longer in the menu.
+Nothing playable. **Campaign test** is listed in the start menu but disabled. The files of an old branching map are kept in the project, and are no longer in the menu.
+
+### Passive upgrades
+
+They belong to the campaign. [Decided] Their code works and is tested, but skirmishes no longer sell them. For a whole ship type. They only have advantages. [Decided]
+
+<!-- generated: passives -->
+| Upgrade | Ship | Effect |
+|---|---|---|
+| Long barrels | Railgun | Its main gun reaches 700 units instead of 650 |
+| Heavy warheads | Torpedo ship | Its explosions are wider: 160 units instead of 120 |
+| Escort shield | Bulwark | Gives a 25 shield to the nearest ship right behind it, at most 150 units away |
+<!-- end -->
+
+- **Escort shield:** each Bulwark protects one ship, and no ship is protected twice. The fleet layout links the two with a blue line.
 
 ## Next
 
-### Run test (on hold)
+Nothing before the [playtest of skirmishes](../STATUS.md#skirmish-playtest).
+
+## Later and ideas
+
+### Campaign test
+
+- **Three skirmishes in a row,** choosing one of three passive upgrades after each, without a map. [Proposed]
+- **Unspent scrap carries over,** to an extent. To prevent farming and hoarding: a fixed victory reward (200), plus half of the unspent scrap, up to 100. [Numbers proposed]
+- **Later skirmishes start with 3 or 4 ships** instead of 2. [Proposed]
+- **Harder fights with better rewards.** [Proposed]
+- Another passive upgrade to try: a ship type changes which type it targets first.
+
+The rest of this file was written for a run of separate fights, before skirmishes became part of the campaign. Labels there date from that time. To review before building anything.
+
+### Run of separate fights
 
 The question: **how worn down is a fleet after several fights, and are the choices between fights interesting?** All numbers are proposals.
 
@@ -27,8 +55,6 @@ The question: **how worn down is a fleet after several fights, and are the choic
 **Step 2, make it playable,** with one simple choice screen and no map.
 
 First target: an average player wins 50 to 60% of runs, with about half the fleet left. If everyone always picks repair, wear is too high. If nobody does, it is too low.
-
-## Later and ideas
 
 ### Run structure
 

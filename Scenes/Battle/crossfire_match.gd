@@ -1,9 +1,10 @@
 extends RefCounted
-# One Crossfire match: waves, bases, scrap, shop and scouting. No nodes, no graphics, no randomness.
+# One skirmish (called Crossfire in the code): waves, bases, scrap, shop and scouting. No nodes, no graphics, no randomness.
 # The combat itself is CombatSim, unchanged. The game and the simulations must both use this file.
 #
-# Both sides play by the same rules. The player's screen and the scripted enemies call the same
-# functions: buy(), sell(), move(), buy_passive(), load_active(), buy_turret() and sim.use_active().
+# Both sides play by the same rules, except that only the player has active weapons. The player's screen and
+# the scripted enemies call the same functions: buy(), sell(), move(), load_active(), buy_turret() and
+# sim.use_active(). Passive upgrades (buy_passive()) are kept for the campaign: skirmishes do not sell them.
 
 const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd")
 const CombatSim = preload("res://Scenes/Battle/combat_sim.gd")
@@ -14,26 +15,28 @@ const Placement = preload("res://Scenes/Battle/placement.gd")
 const WAVE_INTERVAL := 25.0
 const MAX_WAVES := 24
 const MAX_TIME := MAX_WAVES * WAVE_INTERVAL
-const BASE_HP := 400.0
+const BASE_HP := 200.0
 # Damage to a base: this share of the ship's full HP and explosives, times its share of HP left.
 const BASE_DAMAGE_RATE := 0.12
-# Between the two front lines. Longer than in Combat Test, but too far for any weapon: fights are the same.
+# Between the two front lines. Longer than in Battle test, but too far for any weapon: fights are the same.
 const FRONT_DISTANCE := 1400.0
 # A base stands in front of its side's front line. Enemy ships hit it at this distance from the line.
 const BASE_DISTANCE := 100.0
 # A ship this close to the enemy front line reveals the enemy base and next wave.
 const SCOUT_DISTANCE := 500.0
 
+# The largest fleet for each wave. The last number is for all later waves.
+const FLEET_LIMITS := [2, 3, 4, 6, 8, 10]
 const MAX_SHIPS := 10
 const SHIP_COST := 100
-const START_SCRAP := 400
-# Scrap received each time a wave launches.
-const BASE_INCOME := 60
-const SHIP_INCOME := 10 # More for each ship in the wave.
+const START_SCRAP := 300
+# Scrap received when a fight is over, the same for both sides and for any fleet.
+const FIRST_INCOME := 160
+const INCOME_RISE := 10 # Added after each later fight.
 # Share of the price given back for a ship that has already fought.
 const REFUND := 0.7
 const PASSIVE_COST := 200
-const ACTIVE_COST := 75
+const ACTIVE_COSTS := {"Railgun": 75, "Torpedo": 100, "Bulwark": 50} # By ship type. The same for the second one in a wave.
 const MAX_ACTIVES := 2 # Per wave.
 const TURRET_COST := 150
 const TURRET_BOUNTY := 75 # Paid to the opponent when it is destroyed.
@@ -87,6 +90,7 @@ var enemy := Fleet.new()
 # Scripted opponents (crossfire_ai.gd). Each one acts at the start of every step.
 var controllers: Array = []
 
+var fleet_limits: Array = FLEET_LIMITS # Tests and simulations can replace it.
 var wave := 0 # Waves launched so far.
 var result := Result.NONE
 
@@ -122,8 +126,13 @@ func can_place(side: Fleet, place: Vector2, moved: OwnedShip = null) -> bool:
 	return Placement.is_far_enough(place, others)
 
 
+# The most ships a side can have in a wave. By default in the next one, which is the one being prepared.
+func fleet_limit(for_wave := wave + 1) -> int:
+	return fleet_limits[clampi(for_wave - 1, 0, fleet_limits.size() - 1)]
+
+
 func can_buy_ship(side: Fleet) -> bool:
-	return side.scrap >= SHIP_COST and side.ships.size() < MAX_SHIPS
+	return side.scrap >= SHIP_COST and side.ships.size() < fleet_limit()
 
 
 # Returns the new ship, or null if it is not possible.
@@ -155,10 +164,14 @@ func move(side: Fleet, ship: OwnedShip, place: Vector2) -> bool:
 	return true
 
 
-# Paid when the fight is over, for the ships that were launched. Between waves: what the next one will pay.
-func income(side: Fleet) -> int:
-	var ships := side.ships.size() if is_wave_over() else side.last_wave.size()
-	return BASE_INCOME + (SHIP_INCOME * ships)
+# Paid to each side when the fight of this wave is over.
+static func income_after(for_wave: int) -> int:
+	return FIRST_INCOME + (INCOME_RISE * (for_wave - 1))
+
+
+# What the current fight will pay. Between waves: what the next one will pay.
+func income() -> int:
+	return income_after(wave + 1 if is_wave_over() else wave)
 
 
 func can_buy_passive(side: Fleet, type: String) -> bool:
@@ -178,14 +191,14 @@ func count_actives(side: Fleet) -> int:
 
 
 func can_load_active(side: Fleet, ship: OwnedShip) -> bool:
-	return side.scrap >= ACTIVE_COST and not ship.has_active and count_actives(side) < MAX_ACTIVES
+	return side.is_player and side.scrap >= ACTIVE_COSTS[ship.type] and not ship.has_active and count_actives(side) < MAX_ACTIVES
 
 
-# Buys the active upgrade of a ship, for the next wave only.
+# Buys the active weapon of a ship, for the next wave only. Opponents have none.
 func load_active(side: Fleet, ship: OwnedShip) -> bool:
 	if not can_load_active(side, ship):
 		return false
-	side.scrap -= ACTIVE_COST
+	side.scrap -= ACTIVE_COSTS[ship.type]
 	ship.has_active = true
 	return true
 
@@ -194,7 +207,7 @@ func load_active(side: Fleet, ship: OwnedShip) -> bool:
 func unload_active(side: Fleet, ship: OwnedShip) -> void:
 	if ship.has_active:
 		ship.has_active = false
-		side.scrap += ACTIVE_COST
+		side.scrap += ACTIVE_COSTS[ship.type]
 
 
 func can_place_turret(side: Fleet, place: Vector2, moved: Turret = null) -> bool:
@@ -305,7 +318,7 @@ func step() -> void:
 	if _paid_wave < wave and is_wave_over():
 		_paid_wave = wave
 		for side in [player, enemy]:
-			side.scrap += BASE_INCOME + (SHIP_INCOME * side.last_wave.size())
+			side.scrap += income_after(wave)
 	_check_end()
 
 

@@ -1,11 +1,13 @@
 extends SceneTree
-# Plays Crossfire matches between scripted opponents, without graphics. Run from the project folder:
+# Plays skirmishes between scripted opponents, without graphics. Run from the project folder:
 #   godot --headless --path . --script res://Simulations/run_crossfire.gd
 #
-# Checks that no simple plan always wins. Saves one CSV row per match.
+# Checks that no simple plan always wins, and how hard each opponent is. Saves one CSV row per match:
+#   test "plans"    every plan against every other one. Nobody has active weapons
+#   test "player"   a simulated player against each opponent, without and with active weapons
 #
 # Options, after a "--":
-#   --matches=6    matches per pair of plans (default 6, about a minute)
+#   --matches=6    matches per pair of plans (default 6)
 #   --workers=8    Godot processes to run at once (default 8)
 #   --upgrades     instead, one wave between two full fleets of the same ships, where one side has an upgrade
 #   --fleets       instead, fights between fleets of 8 ships, to compare with the win matrix at 4
@@ -16,18 +18,20 @@ const CrossfireAI = preload("res://Scenes/Battle/crossfire_ai.gd")
 const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd")
 
 const RESULTS_DIR := "res://Simulations/results/"
-const MATCH_HEADER := "plan_a,plan_b,seed,result,waves,duration,base_a,base_b,ships_a,ships_b,income_a,income_b,base_a_half,base_b_half"
+const MATCH_HEADER := "test,plan_a,plan_b,seed,result,waves,duration,base_a,base_b,ships_a,ships_b,scrap_a,scrap_b,base_a_half,base_b_half,actives"
 const FLEET_HEADER := "fleet_a,fleet_b,seed,lost_a,lost_b"
 const FLEET_SIZE := 8
 
 # Simple plans, added to the opponents of the game to look for one that always wins.
 const EXTRA_PLANS := {
-	"Upgrades first": {"mix": {"Railgun": 0.33, "Torpedo": 0.33, "Bulwark": 0.33}, "counter": 0.5, "sells": false, "passives": 3, "passive_at_fleet": 4, "turrets": 1, "turret_at_fleet": 10, "actives": 2},
-	"Only Railguns": {"mix": {"Railgun": 1.0, "Torpedo": 0.0, "Bulwark": 0.0}, "counter": 0.0, "sells": false, "passives": 3, "passive_at_fleet": 10, "turrets": 1, "turret_at_fleet": 10, "actives": 2},
-	"Only Torpedo ships": {"mix": {"Railgun": 0.0, "Torpedo": 1.0, "Bulwark": 0.0}, "counter": 0.0, "sells": false, "passives": 3, "passive_at_fleet": 10, "turrets": 1, "turret_at_fleet": 10, "actives": 2},
-	"Only Bulwarks": {"mix": {"Railgun": 0.0, "Torpedo": 0.0, "Bulwark": 1.0}, "counter": 0.0, "sells": false, "passives": 3, "passive_at_fleet": 10, "turrets": 1, "turret_at_fleet": 10, "actives": 2},
-	"Never adapts": {"mix": {"Railgun": 0.33, "Torpedo": 0.33, "Bulwark": 0.33}, "counter": 0.0, "sells": false, "passives": 3, "passive_at_fleet": 10, "turrets": 1, "turret_at_fleet": 10, "actives": 2}
+	"Only Railguns": {"mix": {"Railgun": 1.0, "Torpedo": 0.0, "Bulwark": 0.0}, "counter": 0.0, "sells": false, "turrets": 1, "turret_at_fleet": 10},
+	"Only Torpedo ships": {"mix": {"Railgun": 0.0, "Torpedo": 1.0, "Bulwark": 0.0}, "counter": 0.0, "sells": false, "turrets": 1, "turret_at_fleet": 10},
+	"Only Bulwarks": {"mix": {"Railgun": 0.0, "Torpedo": 0.0, "Bulwark": 1.0}, "counter": 0.0, "sells": false, "turrets": 1, "turret_at_fleet": 10},
+	"Never adapts": {"mix": {"Railgun": 0.33, "Torpedo": 0.33, "Bulwark": 0.33}, "counter": 0.0, "sells": false, "turrets": 1, "turret_at_fleet": 10}
 }
+
+# The fleets of the simulated player: those of three opponents, without Sentries.
+const PLAYER_PLANS := ["Aggressor", "Defender", "Adapter"]
 
 # For --upgrades: what one side has and the other does not. Both have 4 Railguns, 3 Torpedo ships and 3 Bulwarks.
 const PURCHASES := {
@@ -108,28 +112,43 @@ func _plans() -> Dictionary:
 	return plans
 
 
-# [plan, plan, seed]. A plan also plays itself, to see how often equal opponents draw.
+# [test, plan, plan, seed, active weapons per wave]. A plan also plays itself, to see how often equal opponents draw.
 func _match_jobs(matches: int) -> Array:
 	var jobs := []
 	var names := _plans().keys()
 	for i in range(matches):
 		for a in range(names.size()):
 			for b in range(a, names.size()):
-				jobs.append([names[a], names[b], i])
+				jobs.append(["plans", names[a], names[b], i, 0])
+	for i in range(matches * 2):
+		for plan in PLAYER_PLANS:
+			for opponent in CrossfireAI.STYLES:
+				for actives in [0, CrossfireMatch.MAX_ACTIVES]:
+					jobs.append(["player", plan, opponent, i, actives])
 	return jobs
 
 
 func _play(job: Array, plans: Dictionary) -> String:
 	var game := CrossfireMatch.new()
-	game.controllers = [CrossfireAI.new(true, plans[job[0]], job[2] * 2), CrossfireAI.new(false, plans[job[1]], (job[2] * 2) + 1)]
-	# Base HP after 5 waves, to see how often the side ahead goes on to win.
-	game.run_to_end(6)
-	var early := [game.player.base_hp, game.enemy.base_hp]
-	game.run_to_end()
-	return "%s,%s,%d,%s,%d,%.1f,%.1f,%.1f,%d,%d,%d,%d,%.1f,%.1f" % [
-		job[0], job[1], job[2], ["", "a", "b", "draw"][game.result], game.wave, game.time(),
+	var plan: Dictionary = plans[job[1]].duplicate()
+	if job[0] == "player":
+		plan["turrets"] = 0
+		plan["actives"] = job[4]
+	game.controllers = [CrossfireAI.new(true, plan, job[3] * 2), CrossfireAI.new(false, plans[job[2]], (job[3] * 2) + 1)]
+	var early := []
+	var actives := [] # Bought for each wave.
+	while game.result == CrossfireMatch.Result.NONE:
+		game.run_to_end(game.wave + 1)
+		if game.result == CrossfireMatch.Result.NONE:
+			actives.append(game.launched.filter(func(ship): return ship.has_active).size())
+			if game.wave == 6: # Base HP after 5 waves, to see how often the side ahead goes on to win.
+				early = [game.player.base_hp, game.enemy.base_hp]
+	if early.is_empty():
+		early = [game.player.base_hp, game.enemy.base_hp]
+	return "%s,%s,%s,%d,%s,%d,%.1f,%.1f,%.1f,%d,%d,%d,%d,%.1f,%.1f,%s" % [
+		"player with weapons" if job[4] > 0 else job[0], job[1], job[2], job[3], ["", "a", "b", "draw"][game.result], game.wave, game.time(),
 		maxf(game.player.base_hp, 0.0), maxf(game.enemy.base_hp, 0.0),
-		game.player.ships.size(), game.enemy.ships.size(), game.income(game.player), game.income(game.enemy), early[0], early[1]
+		game.player.ships.size(), game.enemy.ships.size(), game.player.scrap, game.enemy.scrap, early[0], early[1], "/".join(actives.map(str))
 	]
 
 
@@ -149,6 +168,7 @@ func _fleet_jobs() -> Array:
 
 func _fight(job: Array) -> String:
 	var game := CrossfireMatch.new()
+	game.fleet_limits = [FLEET_SIZE]
 	for side in [game.player, game.enemy]:
 		side.scrap = FLEET_SIZE * CrossfireMatch.SHIP_COST
 		var fleet: Array = job[0] if side.is_player else job[1]
@@ -180,6 +200,7 @@ func _upgrade_jobs() -> Array:
 # Both formations change with each seed, and are the same for every purchase.
 func _try_upgrade(job: Array) -> String:
 	var game := CrossfireMatch.new()
+	game.fleet_limits = [CrossfireMatch.MAX_SHIPS]
 	var purchase: Dictionary = PURCHASES[job[0]]
 	var gunners := []
 	for side in [game.player, game.enemy]:

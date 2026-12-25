@@ -90,55 +90,81 @@ Most of the almost decided matchups are Railguns with Bulwarks against a mixed f
 
 ### Crossfire results
 
-The opponents and five simple plans play each other. Each number is the win rate against the 7 other plans.
+The opponents and four simple plans play each other, all without active weapons. Each number is the win rate against the 8 other plans.
 
 <!-- generated: crossfire plans -->
-Measured on 2026-12-24. 6 matches per pair of plans.
+Measured on 2026-12-25. 6 matches per pair of plans.
 
 | Plan | Win rate |
 |---|---|
-| Aggressor | 81% |
-| Adapter | 74% |
-| Even mix of the three ships, never adapts | 74% |
-| Defender | 69% |
-| Only Torpedo ships | 40% |
-| Only Railguns | 33% |
-| Only Bulwarks | 29% |
-| Upgrades first (passive ones, before its 5th ship) | 0% |
+| Normal | 90% |
+| Defender | 72% |
+| Even mix of the three ships, never adapts | 69% |
+| Adapter | 68% |
+| Aggressor | 65% |
+| Only Torpedo ships | 27% |
+| Only Railguns | 25% |
+| Only Bulwarks | 21% |
+| Easy | 15% |
 
-- **Typical match:** 8 waves. 0% reach the longest match. Between plans that mix ship types: 13 waves.
-- **The side ahead after 5 waves** wins 86% of the time.
+- **Typical match:** 6 waves. 0% reach the longest match. Between plans that mix ship types: 8 waves.
+- **The side ahead after 5 waves** wins 84% of the time.
 <!-- end -->
 
-- **Fill the fleet first.** A plan that buys upgrades before its 5th ship never wins: ships bring both strength and income. The real choice between ships and upgrades only starts with a full fleet.
+- **Moving ships is what makes Normal strong.** It is the only plan that does, and it buys no Sentry and sells no ship.
 - **A single ship type does not work well.**
-- **Among the four main plans only,** the even mix wins 78% of its matches, the Aggressor 56%, the Adapter 39% and the Defender 28% (18 matches each). A balanced fleet that never adapts is still a very good plan.
-- **An early lead does not decide a match between good plans.** The figure above includes very unequal ones. Between the four main plans (36 matches), the side ahead after 5 waves wins 58% of the time.
+- **Among the five main plans only** (without Easy and the single-type fleets), Normal wins 79% of its matches, the even mix 50%, the Defender 48%, the Adapter 40% and the Aggressor 33% (24 matches each).
+- **An early lead does not decide a match between good plans.** The figure above includes very unequal ones. Between the five main plans (60 matches), the side ahead after 5 waves wins 58% of the time.
+
+**How hard each opponent is.** The simulated player uses the fleets of the Aggressor, the Defender and the Adapter, without Sentries. It loads active weapons with scrap that no later ship needs, and fires as soon as two ships are in reach.
+
+<!-- generated: crossfire opponents -->
+Measured on 2026-12-25. 36 matches per number. The first two columns are win rates of the simulated player.
+
+| Opponent | Without active weapons | With active weapons | Waves, without | Waves, with |
+|---|---|---|---|---|
+| Easy | 100% | 100% | 5.9 | 5.7 |
+| Normal | 31% | 81% | 8.3 | 7.9 |
+| Aggressor | 61% | 100% | 8.3 | 7.9 |
+| Defender | 51% | 97% | 8.2 | 8.1 |
+| Adapter | 47% | 89% | 9.1 | 8.1 |
+
+- **Active weapons bought per wave:** 1.0 in waves 1 to 3, 0.0 in waves 4 to 6, 2.0 later.
+- **Scrap left at the end,** typically: 675 without active weapons, 280 with them.
+<!-- end -->
+
+- **Active weapons decide the match.** Against the four opponents other than Easy, they raise the win rate from 48% to 92%. A simulated player behind after 5 waves still wins 58 times out of 70, against 18 out of 76 without them.
+- **Normal is the hardest opponent,** ahead of the three older ones.
+- **Easy never wins,** even against a player without active weapons.
+- **Waves 4 to 6 have no active weapon,** because two new ships take the whole income.
+- **Opponents end with about 650 scrap** that they have nothing to spend on.
+- A real player can do better or worse than this one, which never moves its ships.
 
 ### What upgrades and Sentries are worth
 
 One wave between two full fleets of the same ships: 4 Railguns, 3 Torpedo ships and 3 Bulwarks. Only one side has the upgrade.
 
 <!-- generated: crossfire upgrades -->
-Measured on 2026-12-24. 80 waves per row.
+Measured on 2026-12-25. 80 waves per row.
 
 | Your side has | Win rate | Ships lost | Ships destroyed | Damage to your base | Damage to the enemy base |
 |---|---|---|---|---|---|
 | Nothing | 44% | 7.8 | 7.4 | 21 | 17 |
-| 2 Sentries | 72% | 7.8 | 9.0 | 9 | 17 |
-| 1 Sentry | 59% | 7.8 | 8.3 | 14 | 17 |
-| 2 Shield waves | 84% | 6.3 | 8.3 | 13 | 40 |
-| 2 Big torpedoes | 98% | 5.0 | 9.3 | 5 | 50 |
-| 2 Piercing beams | 89% | 5.9 | 8.8 | 9 | 40 |
-| The three passives | 94% | 5.7 | 9.1 | 6 | 45 |
 | Escort shield | 64% | 7.0 | 7.7 | 17 | 28 |
+| 2 Big torpedoes | 98% | 5.0 | 9.3 | 5 | 50 |
+| 2 Sentries | 72% | 7.8 | 9.0 | 9 | 17 |
 | Heavy warheads | 61% | 7.3 | 8.1 | 15 | 24 |
+| 2 Piercing beams | 89% | 5.9 | 8.8 | 9 | 40 |
+| 1 Sentry | 59% | 7.8 | 8.3 | 14 | 17 |
 | Long barrels | 68% | 6.9 | 8.1 | 12 | 27 |
+| The three passives | 94% | 5.7 | 9.1 | 6 | 45 |
+| 2 Shield waves | 84% | 6.3 | 8.3 | 13 | 40 |
 <!-- end -->
 
 - "Nothing" is not exactly 50%, because the two sides have different formations. Compare the other rows with it.
 - **The three passive upgrades are close to each other.** With a range of 800, Long barrels alone won 99%.
-- **Active upgrades are very strong for their price,** above all Big torpedoes. Their price then rose from 50 to 75, so two of them take almost the whole income of a full fleet.
+- **Active weapons are very strong,** above all Big torpedoes, which now cost the most.
+- Skirmishes no longer sell passive upgrades. Their rows are kept for the campaign.
 - **Sentries protect the base** but do not help the fleet attack. One loses about half its HP in a full wave.
 
 ### Large fleets
@@ -146,7 +172,7 @@ Measured on 2026-12-24. 80 waves per row.
 **With 8 ships per side,** the balance holds:
 
 <!-- generated: crossfire fleets -->
-Measured on 2026-12-24. The 15 fleets win 40% to 59% of their battles. Railguns beat Torpedo ships 100% of the time, Torpedo ships beat Bulwarks 100% of the time, Bulwarks beat Railguns 100% of the time.
+Measured on 2026-12-25. The 15 fleets win 40% to 59% of their battles. Railguns beat Torpedo ships 100% of the time, Torpedo ships beat Bulwarks 100% of the time, Bulwarks beat Railguns 100% of the time.
 <!-- end -->
 
 ### Base damage
@@ -170,7 +196,7 @@ How the damage to a base was chosen. Tested before there were upgrades, with a w
 
 ### Income per ship
 
-An early test of [different incomes per ship type](CROSSFIRE.md#different-income-per-ship-type-idea), before upgrades existed. Full matches without base upgrades, with a basic income of 50 per wave. The simulation was run outside this project, so its script is not here.
+An early test of different incomes per ship type, before upgrades existed. Ships no longer earn income. [Decided] Full matches without base upgrades, with a basic income of 50 per wave. The simulation was run outside this project, so its script is not here.
 
 | Income per ship at each launch | Result |
 |---|---|

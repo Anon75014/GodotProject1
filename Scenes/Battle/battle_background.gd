@@ -1,5 +1,5 @@
 extends RefCounted
-# Picks a random background image for a battle. Used by Combat Test and Crossfire.
+# Picks a random background image for a battle. Used by Battle test and Skirmish test.
 
 const TEXTURES := [
 	"res://Assets/Background/Starfield_background.png",

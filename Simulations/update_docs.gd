@@ -14,6 +14,7 @@ extends SceneTree
 
 const CombatSim = preload("res://Scenes/Battle/combat_sim.gd")
 const CrossfireMatch = preload("res://Scenes/Battle/crossfire_match.gd")
+const CrossfireAI = preload("res://Scenes/Battle/crossfire_ai.gd")
 const PrototypeShipData = preload("res://Custom_Ressources/PrototypeShipData.gd")
 const ReferenceFights = preload("res://Tests/reference_fights.gd")
 
@@ -21,12 +22,14 @@ const RESULTS_DIR := "res://Simulations/results/"
 # For each doc, its tables: name, function, and the result file it needs, if any.
 const TABLES := {
 	"res://docs/COMBAT.md": [["ships", "_ships", ""], ["enemy fleets", "_enemy_fleets", ""]],
-	"res://docs/CROSSFIRE.md": [["match", "_match_rules", ""], ["prices", "_prices", ""], ["base damage", "_base_damage", ""], ["passives", "_passives", ""], ["actives", "_actives", ""], ["turret", "_turret", ""]],
+	"res://docs/CROSSFIRE.md": [["match", "_match_rules", ""], ["prices", "_prices", ""], ["base damage", "_base_damage", ""], ["actives", "_actives", ""], ["turret", "_turret", ""]],
+	"res://docs/ROGUELITE.md": [["passives", "_passives", ""]],
 	"res://docs/BALANCE.md": [
 		["triangle", "_triangle", "duels"],
 		["fleets", "_fleets", "duels"],
 		["placement", "_placement", "duels"],
 		["crossfire plans", "_crossfire_plans", "crossfire_matches"],
+		["crossfire opponents", "_crossfire_opponents", "crossfire_matches"],
 		["crossfire upgrades", "_crossfire_upgrades", "crossfire_upgrades"],
 		["crossfire fleets", "_crossfire_fleets", "crossfire_fleets"],
 		["reference fights", "_reference_fights", ""]
@@ -43,8 +46,7 @@ const SHIP_NAMES := {"Railgun": "Railgun", "Torpedo": "Torpedo ship", "Bulwark":
 const WEAPON_NAMES := {"Railgun": ["Railgun", "Small gun"], "Torpedo": ["Torpedo"], "Bulwark": ["Light gun", "Volley"]}
 const LETTERS := {"R": "Railgun", "T": "Torpedo", "B": "Bulwark"}
 const PLAN_NAMES := {
-	"Never adapts": "Even mix of the three ships, never adapts",
-	"Upgrades first": "Upgrades first (passive ones, before its 5th ship)"
+	"Never adapts": "Even mix of the three ships, never adapts"
 }
 # How a battle can be won, from the best win to the worst.
 const WINS := ["Wipeout", "Clear", "Close", "Pyrrhic"]
@@ -150,7 +152,7 @@ func _match_rules() -> String:
 		["Time between waves", "The player decides, once the fight is over"],
 		["Damage to a base", "%s%% of (full HP + explosives), x share of HP left" % _number(CrossfireMatch.BASE_DAMAGE_RATE * 100.0)],
 		["Longest match", "%d waves" % CrossfireMatch.MAX_WAVES],
-		["Distance between the two front lines", "%s units (Combat Test: %s)" % [_number(CrossfireMatch.FRONT_DISTANCE), _number(CombatSim.FRONT_DISTANCE)]],
+		["Distance between the two front lines", "%s units (Battle test: %s)" % [_number(CrossfireMatch.FRONT_DISTANCE), _number(CombatSim.FRONT_DISTANCE)]],
 		["Distance from a base to the front line behind it", "%s units" % _number(CrossfireMatch.BASE_DISTANCE)],
 		["Distance from the enemy front line at which a ship scouts", "%s units" % _number(CrossfireMatch.SCOUT_DISTANCE)]
 	])
@@ -160,11 +162,11 @@ func _prices() -> String:
 	return _table([
 		["Rule", "Value"],
 		["Starting scrap", str(CrossfireMatch.START_SCRAP)],
-		["Income, when a fight is over", "%d, and %d more for each ship launched" % [CrossfireMatch.BASE_INCOME, CrossfireMatch.SHIP_INCOME]],
+		["Income, when a fight is over", "%d after the first, then %d more each time. The same for both sides" % [CrossfireMatch.FIRST_INCOME, CrossfireMatch.INCOME_RISE]],
 		["Any ship", str(CrossfireMatch.SHIP_COST)],
 		["Selling a ship that has fought", str(roundi(CrossfireMatch.SHIP_COST * CrossfireMatch.REFUND))],
 		["Selling a ship bought since the last wave", "%d, so that a mistake costs nothing" % CrossfireMatch.SHIP_COST],
-		["Largest fleet", "%d ships" % CrossfireMatch.MAX_SHIPS]
+		["Largest fleet, wave by wave", "%s ships, then always %d" % [", ".join(CrossfireMatch.FLEET_LIMITS.map(str)), CrossfireMatch.MAX_SHIPS]]
 	])
 
 
@@ -184,14 +186,14 @@ func _passives() -> String:
 		if passive.has("escort_distance"):
 			effect += ", at most %s units away" % _number(passive["escort_distance"])
 		rows.append([passive["name"], SHIP_NAMES[type], effect])
-	return "%d scrap each.\n\n%s" % [CrossfireMatch.PASSIVE_COST, _table(rows)]
+	return _table(rows)
 
 
 func _actives() -> String:
-	var rows := [["Upgrade", "Ship", "Aim", "Effect"]]
+	var rows := [["Weapon", "Ship", "Price", "Aim", "Effect"]]
 	for type in PrototypeShipData.SHIP_TYPE_ORDER:
 		var active: Dictionary = PrototypeShipData.ACTIVES[type]
-		var row := [active["name"], SHIP_NAMES[type]]
+		var row := [active["name"], SHIP_NAMES[type], str(CrossfireMatch.ACTIVE_COSTS[type])]
 		match active["shape"]:
 			"line":
 				row.append_array(["Line: %s long, %s wide, up to %s degrees from straight ahead" % [_number(active["range"]), _number(active["half_width"] * 2.0), _number(active["angle"])],
@@ -203,7 +205,7 @@ func _actives() -> String:
 				row.append_array(["Cone: %s long, %s degrees either side, any direction" % [_number(active["range"]), _number(active["angle"])],
 					"Gives a %s shield to every ally inside, Sentries included" % _number(active["shield"])])
 		rows.append(row)
-	return "%d scrap each, at most %d per wave.\n\n%s" % [CrossfireMatch.ACTIVE_COST, CrossfireMatch.MAX_ACTIVES, _table(rows)]
+	return "At most %d per wave.\n\n%s" % [CrossfireMatch.MAX_ACTIVES, _table(rows)]
 
 
 func _turret() -> String:
@@ -306,7 +308,7 @@ func _crossfire_plans() -> String:
 	var at_limit := 0
 	var with_lead := 0
 	var lead_wins := 0
-	var matches := _read("crossfire_matches")
+	var matches := _read("crossfire_matches").filter(func(row): return row["test"] == "plans")
 	var pair_matches := 0
 	for row in matches:
 		pair_matches = maxi(pair_matches, int(row["seed"]) + 1)
@@ -338,6 +340,38 @@ func _crossfire_plans() -> String:
 	return "%s %d matches per pair of plans.\n\n%s\n\n- **Typical match:** %d waves. %s reach the longest match. Between plans that mix ship types: %d waves.\n- **The side ahead after 5 waves** wins %s of the time." % [
 		_measured("crossfire_matches"), pair_matches, _table(rows), typical,
 		_percent(100.0 * at_limit / durations.size()), usual, _percent(100.0 * lead_wins / with_lead)
+	]
+
+
+# A simulated player against each opponent, without and with active weapons.
+func _crossfire_opponents() -> String:
+	var records := {} # opponent -> test -> sums
+	var phases := [[0, 0], [0, 0], [0, 0]] # Weapons and waves: waves 1 to 3, 4 to 6, then the others.
+	var scrap := {}
+	for row in _read("crossfire_matches"):
+		if row["test"] == "plans":
+			continue
+		var record: Dictionary = records.get_or_add(row["plan_b"], {}).get_or_add(row["test"], {"matches": 0, "points": 0.0, "waves": 0})
+		record["matches"] += 1
+		record["points"] += {"a": 1.0, "b": 0.0}.get(row["result"], 0.5)
+		record["waves"] += int(row["waves"])
+		scrap.get_or_add(row["test"], []).append(int(row["scrap_a"]))
+		if row["test"] == "player with weapons":
+			var bought: PackedStringArray = row["actives"].split("/")
+			for i in range(bought.size()):
+				phases[mini(i / 3, 2)][0] += int(bought[i])
+				phases[mini(i / 3, 2)][1] += 1
+	var rows := [["Opponent", "Without active weapons", "With active weapons", "Waves, without", "Waves, with"]]
+	for opponent in CrossfireAI.STYLES:
+		var without: Dictionary = records[opponent]["player"]
+		var with: Dictionary = records[opponent]["player with weapons"]
+		rows.append([opponent] + [without, with].map(func(record): return _percent(100.0 * record["points"] / record["matches"])) + [without, with].map(func(record): return "%.1f" % (float(record["waves"]) / record["matches"])))
+	for test in scrap:
+		scrap[test].sort()
+	var per_wave := phases.map(func(phase): return "%.1f" % (float(phase[0]) / maxi(1, phase[1])))
+	return "%s %d matches per number. The first two columns are win rates of the simulated player.\n\n%s\n\n- **Active weapons bought per wave:** %s in waves 1 to 3, %s in waves 4 to 6, %s later.\n- **Scrap left at the end,** typically: %d without active weapons, %d with them." % [
+		_measured("crossfire_matches"), records.values()[0]["player"]["matches"], _table(rows), per_wave[0], per_wave[1], per_wave[2],
+		scrap["player"][scrap["player"].size() / 2], scrap["player with weapons"][scrap["player with weapons"].size() / 2]
 	]
 
 

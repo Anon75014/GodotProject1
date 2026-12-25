@@ -1,6 +1,7 @@
 extends SceneTree
-# Automated tests for the Crossfire rules of docs/CROSSFIRE.md. Run from the project folder:
+# Automated tests for the skirmish rules of docs/CROSSFIRE.md. Run from the project folder:
 #   godot --headless --path . --script res://Tests/crossfire_tests.gd
+# Add "-- --part=1/8" to run one share of the tests out of 8. Several shares can run at the same time.
 # The exit code is 0 when everything passes, 1 otherwise.
 
 const CombatSim = preload("res://Scenes/Battle/combat_sim.gd")
@@ -14,22 +15,35 @@ var total := 0
 
 
 func _initialize() -> void:
-	_test_waves_and_income()
-	_test_start_wave()
-	_test_shop()
-	_test_base_damage()
-	_test_passives()
-	_test_escort_shield()
-	_test_actives()
-	_test_turret()
-	_test_first_wave_matches_combat()
-	_test_scouting()
-	_test_opponents()
-	_test_opponent_sees_no_more_than_player()
-	_test_fast_run()
-	_test_end()
+	# The tests do not depend on each other. The long ones are cut in pieces.
+	var tests = [
+		_test_waves_and_income, _test_income_after_fight, _test_skipping, _test_shop, _test_fleet_limit, _test_free_place, _test_base_damage, _test_passives,
+		_test_escort_shield, _test_actives, _test_turret, _test_scouting, _test_easy, _test_normal, _test_end
+	]
+	for style in ["Normal", "Adapter"]:
+		for secret in ["Torpedo", "Bulwark"]:
+			tests.append(_test_opponent_sees_no_more_than_player.bind(style, secret))
+	for fleet in PrototypeShipData.FLEET_ORDER:
+		tests.append(_test_first_wave_matches_combat.bind(fleet))
+	for style in CrossfireAI.STYLES:
+		tests.append(_test_opponents.bind(style))
+	for i in range(CrossfireAI.STYLES.size()):
+		tests.append(_test_fast_run.bind(i))
+	var part = [1, 1]
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--part="):
+			part = Array(argument.trim_prefix("--part=").split("/")).map(func(text): return int(text))
+	for i in range(part[0] - 1, tests.size(), part[1]):
+		tests[i].call()
 	print("%d of %d passed" % [total - failures, total])
 	quit(1 if failures > 0 else 0)
+
+
+# A match without the fleet limit of each wave.
+func _open_match() -> CrossfireMatch:
+	var game = CrossfireMatch.new()
+	game.fleet_limits = [CrossfireMatch.MAX_SHIPS]
+	return game
 
 
 func _buy_fleet(game: CrossfireMatch, side: CrossfireMatch.Fleet, fleet_name: String) -> void:
@@ -45,7 +59,7 @@ func _run(game: CrossfireMatch, until: float) -> void:
 
 # The whole fleet launches every 25 s with full HP, and the income is paid once each fight is over.
 func _test_waves_and_income() -> void:
-	var game = CrossfireMatch.new()
+	var game = _open_match()
 	_buy_fleet(game, game.player, "4 Railguns")
 	_buy_fleet(game, game.enemy, "4 Bulwarks")
 	var launches = []
@@ -54,25 +68,25 @@ func _test_waves_and_income() -> void:
 		game.step()
 		if not game.launched.is_empty():
 			launches.append([roundi(before), game.launched.size(), game.player.scrap])
-	var income = CrossfireMatch.BASE_INCOME + (4 * CrossfireMatch.SHIP_INCOME)
-	var start = CrossfireMatch.START_SCRAP
-	_report(launches == [[0, 8, start], [25, 8, start + income], [50, 8, start + (2 * income)]], "a full wave and its income every 25 s", str(launches))
-	_report(income == 100, "4 ships bring 100 scrap per wave", str(income))
+	_report(launches == [[0, 8, 300], [25, 8, 460], [50, 8, 630]], "a full wave every 25 s, and an income of 160, then 170", str(launches))
+	_report(game.enemy.scrap == 630 and game.income() == 180, "both sides have the same income", "%d scrap" % game.enemy.scrap)
 
 
-# Income comes with the end of the fight, for the ships that were launched. Skipping the wait changes nothing.
-func _test_start_wave() -> void:
+func _test_income_after_fight() -> void:
 	var game = CrossfireMatch.new()
 	game.buy(game.player, "Railgun", Vector2(375, 0))
 	_run(game, 16.0)
 	var during = [game.is_wave_over(), game.player.scrap]
 	game.buy(game.player, "Bulwark", Vector2(500, 0))
 	_run(game, 17.0)
-	_report(during == [false, 300] and game.is_wave_over() and game.player.scrap == 270, "income is paid when the fight is over", "%s, then %d scrap" % [during, game.player.scrap])
+	_report(during == [false, 200] and game.is_wave_over() and game.player.scrap == 260, "income is paid when the fight is over", "%s, then %d scrap" % [during, game.player.scrap])
 
+
+# Skipping the wait between two fights changes nothing.
+func _test_skipping() -> void:
 	var states = []
 	for skips in [true, false]:
-		game = CrossfireMatch.new()
+		var game = CrossfireMatch.new()
 		game.controllers = [CrossfireAI.new(true, CrossfireAI.STYLES["Defender"], 1), CrossfireAI.new(false, CrossfireAI.STYLES["Adapter"], 2)]
 		while game.wave < 12 and game.result == CrossfireMatch.Result.NONE:
 			game.step()
@@ -98,14 +112,39 @@ func _test_shop() -> void:
 	game.sell(side, ship)
 	_report(side.scrap - before == 70, "a ship that fought sells for 70%", "%d scrap" % (side.scrap - before))
 
-	side.scrap = 5000
-	for i in range(14):
-		game.buy(side, "Bulwark", Vector2(50 + (100 * (i % 7)), 100 * (i / 7)))
-	_report(side.ships.size() == CrossfireMatch.MAX_SHIPS, "a fleet has at most 10 ships", str(side.ships.size()))
 
+# The limit is the one of the wave being prepared, also during a fight.
+func _test_fleet_limit() -> void:
+	var game = CrossfireMatch.new()
+	game.player.scrap = 5000
+	var sizes = []
+	for wave in range(8):
+		for i in range(14):
+			game.buy(game.player, "Bulwark", Vector2(50 + (100 * (i % 7)), 100 * (i / 7)))
+		sizes.append(game.player.ships.size())
+		game.wave += 1
+	_report(sizes == [2, 3, 4, 6, 8, 10, 10, 10], "the largest fleet grows with each wave", str(sizes))
 
 
 # A lone ship reaches the base after 1300 units and hits it once, for its weight and explosives, times its share of HP left.
+func _test_free_place() -> void:
+	var places = []
+	for i in range(CrossfireMatch.MAX_SHIPS):
+		places.append(Placement.find_free(places))
+	var expected = [Vector2(375, 100), Vector2(375, 0), Vector2(375, 200), Vector2(275, 100), Vector2(275, 0), Vector2(275, 200), Vector2(475, 100)]
+	_report(places.slice(0, 7) == expected, "bought ships go to the middle, in front, behind, then to the next rows", str(places.slice(0, 7)))
+	var others_of = func(i): return places.slice(0, i) + places.slice(i + 1)
+	var all_fit = range(places.size()).all(func(i): return places[i] != null and Placement.snap(places[i]) == places[i] and Placement.is_far_enough(places[i], others_of.call(i)))
+	_report(all_fit, "a whole fleet finds free places", "%d ships" % places.size())
+	var game = CrossfireMatch.new()
+	game.player.scrap = 1000
+	var zone = CrossfireMatch.TURRET_DEPTHS
+	for i in range(CrossfireMatch.MAX_TURRETS):
+		game.buy_turret(game.player, Placement.find_free(game.player.turrets.map(func(turret): return turret.place), -zone.y, -zone.x))
+	var turrets = game.player.turrets.map(func(turret): return turret.place)
+	_report(turrets == [Vector2(375, -300), Vector2(375, -400)], "Sentries go to the middle of their zone, then in front", str(turrets))
+
+
 func _test_base_damage() -> void:
 	var game = CrossfireMatch.new()
 	game.buy(game.player, "Railgun", Vector2(375, 0))
@@ -153,7 +192,7 @@ func _test_passives() -> void:
 
 # The nearest ship behind a Bulwark, one per Bulwark, never the same one twice.
 func _test_escort_shield() -> void:
-	var game = CrossfireMatch.new()
+	var game = _open_match()
 	game.player.scrap = 2000
 	for ship in [["Bulwark", Vector2(200, 0)], ["Bulwark", Vector2(325, 0)], ["Railgun", Vector2(250, 100)], ["Torpedo", Vector2(350, 125)], ["Railgun", Vector2(600, 100)]]:
 		game.buy(game.player, ship[0], ship[1])
@@ -167,7 +206,16 @@ func _test_escort_shield() -> void:
 
 
 func _test_actives() -> void:
-	var game = CrossfireMatch.new()
+	var prices = []
+	for type in ["Bulwark", "Railgun", "Torpedo"]:
+		var match_with_one = CrossfireMatch.new()
+		for side in [match_with_one.player, match_with_one.enemy]:
+			var ship = match_with_one.buy(side, type, Vector2(375, 0))
+			match_with_one.load_active(side, ship)
+			prices.append(200 - side.scrap)
+	_report(prices == [50, 0, 75, 0, 100, 0], "each active weapon has its price, and opponents have none", str(prices))
+
+	var game = _open_match()
 	var side = game.player
 	side.scrap = 1000
 	for x in [100, 300, 500]:
@@ -264,11 +312,11 @@ func _test_turret() -> void:
 	_report(game.player.scrap == scrap + 75 and game.enemy.turrets.is_empty(), "destroying a turret pays 75 scrap", "+%d" % (game.player.scrap - scrap))
 
 
-# The longer field only delays the fight: a Crossfire wave gives the same survivors as Combat Test.
+# The longer field only delays the fight: a Crossfire wave gives the same survivors as Battle test.
 # It is over before the next wave, even for ships at the back.
-func _test_first_wave_matches_combat() -> void:
+func _test_first_wave_matches_combat(only_fleet: String) -> void:
 	var differences = 0
-	for a in PrototypeShipData.FLEET_ORDER:
+	for a in [only_fleet]:
 		for b in PrototypeShipData.FLEET_ORDER:
 			var combat = CombatSim.new()
 			for ship in PrototypeShipData.ENEMY_FLEETS[a]:
@@ -276,7 +324,7 @@ func _test_first_wave_matches_combat() -> void:
 			for ship in PrototypeShipData.ENEMY_FLEETS[b]:
 				combat.add_ship(false, ship["type"], ship["place"])
 			combat.run_to_end()
-			var game = CrossfireMatch.new()
+			var game = _open_match()
 			_buy_fleet(game, game.player, a)
 			_buy_fleet(game, game.enemy, b)
 			_run(game, 24.9)
@@ -284,7 +332,7 @@ func _test_first_wave_matches_combat() -> void:
 			var hp = func(ship): return ship.hp if ship.alive else 0.0
 			if combat.ships.map(hp) != game.sim.ships.map(hp) or not is_over:
 				differences += 1
-	_report(differences == 0, "a wave gives the same result as Combat Test", "%d differences in 64 battles" % differences)
+	_report(differences == 0, "a wave gives the same result as Battle test", "%d differences in 8 battles of %s" % [differences, only_fleet])
 
 
 # A side sees the last wave, then the next one once a ship is close to the opposing base, until the next launch.
@@ -307,9 +355,9 @@ func _test_scouting() -> void:
 
 
 # Every opponent plays by the rules, all match long, and against every other.
-func _test_opponents() -> void:
+func _test_opponents(only_style: String) -> void:
 	var problems = []
-	for a in CrossfireAI.STYLES:
+	for a in [only_style]:
 		for b in CrossfireAI.STYLES:
 			var game = CrossfireMatch.new()
 			game.controllers = [CrossfireAI.new(true, CrossfireAI.STYLES[a], 1), CrossfireAI.new(false, CrossfireAI.STYLES[b], 2)]
@@ -318,19 +366,21 @@ func _test_opponents() -> void:
 				for side in [game.player, game.enemy]:
 					var too_close = side.ships.any(func(ship): return not game.can_place(side, ship.place, ship))
 					var outside = side.ships.any(func(ship): return Placement.snap(ship.place) != ship.place)
-					if side.turrets.size() > CrossfireMatch.MAX_TURRETS or game.count_actives(side) > CrossfireMatch.MAX_ACTIVES:
-						problems.append("turrets or active upgrades")
+					if side.turrets.size() > CrossfireMatch.MAX_TURRETS or game.count_actives(side) > 0 or not side.passives.is_empty():
+						problems.append("turrets or upgrades")
+					if side.last_wave.size() > game.fleet_limit(game.wave):
+						problems.append("fleet limit in wave %d" % game.wave)
 					if side.scrap < 0 or side.ships.is_empty() or side.ships.size() > CrossfireMatch.MAX_SHIPS or too_close or outside:
 						problems.append("%s against %s, wave %d" % [a, b, wave])
-	_report(problems.is_empty(), "opponents respect the rules", "%d problems %s" % [problems.size(), problems])
+	_report(problems.is_empty(), "%s respects the rules" % only_style, "%d problems %s" % [problems.size(), problems])
 
 
-# Its choices must not change with a player purchase that it has not seen.
-func _test_opponent_sees_no_more_than_player() -> void:
+# Its choices and moves must not change with a player purchase that it has not seen.
+func _test_opponent_sees_no_more_than_player(style: String, other_secret: String) -> void:
 	var choices = []
-	for secret in ["Railgun", "Torpedo", "Bulwark"]:
-		var game = CrossfireMatch.new()
-		game.controllers = [CrossfireAI.new(false, CrossfireAI.STYLES["Adapter"], 5)]
+	for secret in ["Railgun", other_secret]:
+		var game = _open_match()
+		game.controllers = [CrossfireAI.new(false, CrossfireAI.STYLES[style], 5)]
 		_buy_fleet(game, game.player, "4 Railguns")
 		_run(game, 5.0)
 		game.player.scrap = 1000
@@ -342,39 +392,81 @@ func _test_opponent_sees_no_more_than_player() -> void:
 		game.enemy.has_scouted = false
 		game.skip_to_launch()
 		choices.append(game.enemy.ships.map(func(ship): return [ship.type, ship.place]))
-	_report(choices[0] == choices[1] and choices[1] == choices[2], "opponents do not see hidden purchases", "")
+	_report(choices[0] == choices[1], "%s does not see hidden purchases" % style, other_secret)
+
+
+# Mostly one ship type, close together, at most 6 ships, and no ship ever moves.
+func _test_easy() -> void:
+	var problems = []
+	for random_seed in range(8):
+		var game = CrossfireMatch.new()
+		var ai = CrossfireAI.new(false, CrossfireAI.STYLES["Easy"], random_seed)
+		game.controllers = [ai]
+		game.enemy.base_hp = 10000.0
+		game.player.base_hp = 10000.0
+		var places = {}
+		for wave in range(1, 13):
+			game.run_to_end(wave)
+			var ships = game.enemy.ships
+			for ship in ships:
+				if places.get_or_add(ship, ship.place) != ship.place:
+					problems.append("moved")
+			var expected = mini(game.fleet_limit(wave), 6)
+			if ships.size() != expected:
+				problems.append("%d ships in wave %d" % [ships.size(), wave])
+			if wave == 4 and ships.filter(func(ship): return ship.type == ai._main_type).size() < 3:
+				problems.append("not mostly one type")
+			var columns = ships.map(func(ship): return ship.place.x)
+			if columns.max() - columns.min() > 300.0:
+				problems.append("spread over %d units" % (columns.max() - columns.min()))
+	_report(problems.is_empty(), "Easy has few ships of one type, close together, and never moves them", str(problems))
+
+
+# After seeing a lone Railgun on the far side, one or two Bulwarks go and pass beside it.
+func _test_normal() -> void:
+	var game = _open_match()
+	game.buy(game.player, "Railgun", Vector2(700, 0))
+	for x in [50, 150, 250]:
+		game.enemy.scrap += 100
+		game.buy(game.enemy, "Bulwark", Vector2(x, 0))
+	var before = game.enemy.ships.map(func(ship): return ship.place)
+	game.controllers = [CrossfireAI.new(false, CrossfireAI.STYLES["Normal"], 1)]
+	game.controllers[0]._shopped_wave = 0 # It keeps this first fleet.
+	game.run_to_end(2)
+	var moved = range(3).filter(func(i): return game.enemy.ships[i].place != before[i])
+	var distances = moved.map(func(i): return absf(game.enemy.ships[i].place.x - 700.0))
+	_report(moved.size() in [1, 2] and distances.all(func(distance): return distance > 0.0 and distance <= 175.0), "Normal moves one or two ships towards what they counter", "%d moved, %s units beside it" % [moved.size(), distances])
 
 
 # run_to_end() skips quiet moments. It must match the step-by-step match seen in the game.
-func _test_fast_run() -> void:
+func _test_fast_run(i: int) -> void:
 	var differences = 0
 	var styles = CrossfireAI.STYLES.values()
-	for i in range(3):
-		var states = []
-		for fast in [true, false]:
-			var game = CrossfireMatch.new()
-			game.controllers = [CrossfireAI.new(true, styles[i], i), CrossfireAI.new(false, styles[(i + 1) % 3], 10 + i)]
-			if fast:
-				game.run_to_end(16)
-			else:
-				while game.wave < 16 and game.result == CrossfireMatch.Result.NONE:
-					game.step()
-			var ship_state = func(ship): return [ship.type, ship.place]
-			states.append([game.time(), game.player.base_hp, game.enemy.base_hp, game.player.scrap, game.enemy.scrap, game.player.ships.map(ship_state), game.enemy.ships.map(ship_state)])
-		if str(states[0]) != str(states[1]):
-			differences += 1
-	_report(differences == 0, "fast run matches step by step", "%d differences in 3 matches" % differences)
+	var states = []
+	for fast in [true, false]:
+		var game = CrossfireMatch.new()
+		game.controllers = [CrossfireAI.new(true, styles[i], i), CrossfireAI.new(false, styles[(i + 1) % styles.size()], 10 + i)]
+		if fast:
+			game.run_to_end(16)
+		else:
+			while game.wave < 16 and game.result == CrossfireMatch.Result.NONE:
+				game.step()
+		var ship_state = func(ship): return [ship.type, ship.place]
+		states.append([game.time(), game.player.base_hp, game.enemy.base_hp, game.player.scrap, game.enemy.scrap, game.player.ships.map(ship_state), game.enemy.ships.map(ship_state)])
+	if str(states[0]) != str(states[1]):
+		differences += 1
+	_report(differences == 0, "fast run matches step by step", "%s, %d differences" % [CrossfireAI.STYLES.keys()[i], differences])
 
 
 func _test_end() -> void:
-	var game = CrossfireMatch.new()
+	var game = _open_match()
 	_buy_fleet(game, game.player, "4 Railguns")
 	_buy_fleet(game, game.enemy, "4 Torpedo ships")
 	game.enemy.base_hp = 30.0
 	game.run_to_end()
 	_report(game.result == CrossfireMatch.Result.PLAYER and game.enemy.base_hp <= 0.0, "the match ends when a base falls", "wave %d, %d s" % [game.wave, game.time()])
 
-	game = CrossfireMatch.new()
+	game = _open_match()
 	_buy_fleet(game, game.player, "4 Railguns")
 	_buy_fleet(game, game.enemy, "4 Railguns")
 	game.run_to_end()

@@ -102,6 +102,11 @@ func show_damage(ship: Dictionary, damage: float, on_shield: bool) -> void:
 
 
 # True while a ship still has a shot to release, so it is not shown exploding before.
+# True while something is still to be seen: shots, explosions or damage numbers.
+func is_busy() -> bool:
+	return [shots, impacts, blasts, volleys, numbers, beams, shield_waves, explosions].any(func(items): return not items.is_empty())
+
+
 func is_charging(ship: Dictionary) -> bool:
 	return shots.any(func(s): return is_same(s["source"], ship) and s["elapsed"] < s["charge"])
 

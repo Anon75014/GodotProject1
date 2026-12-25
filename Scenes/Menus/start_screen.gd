@@ -7,10 +7,10 @@ extends CanvasLayer
 
 # Called when the node enters the scene tree for the first time.
 func _ready():
-	combat.text = "COMBAT TEST"
-	crossfire.text = "CROSSFIRE TEST"
+	combat.text = "BATTLE TEST"
+	crossfire.text = "SKIRMISH TEST"
 	# Not built yet: see docs/ROGUELITE.md.
-	roguelite.text = "ROGUELITE TEST (SOON)"
+	roguelite.text = "CAMPAIGN TEST (SOON)"
 	roguelite.disabled = true
 	unused_row.visible = false
 	combat.grab_focus()
@@ -22,7 +22,7 @@ func _on_sim_button_pressed():
 	get_tree().change_scene_to_file("res://Scenes/Maps/Crossfire.tscn")
 
 func _on_devmap_button_pressed():
-	pass # Roguelite Test
+	pass # Campaign test
 
 func _on_map_button_pressed():
 	pass
