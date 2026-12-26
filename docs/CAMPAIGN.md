@@ -8,7 +8,40 @@ Ships and combat rules are in [BATTLE.md](BATTLE.md). The world behind the campa
 
 ## Built now
 
-Nothing playable. **Campaign test** is listed in the start menu but disabled. The files of an old branching map are kept in the project, and are no longer in the menu.
+**Campaign test** lets the player choose a faction, then opens the ring map. They attack from it, territory by territory, until one faction holds the whole ring. The other faction only defends for now. Scrap, research and bonuses are not built, and a campaign is not saved: leaving it for the main menu ends it. The files of an old branching map are kept in the project, and are no longer in the menu.
+
+### The map
+
+- An artificial ring of 8 territories around a planet. The natural ring of rocks turns slowly behind it. [Decided]
+- It follows the [visual reference](campaign-map/README.md), a clickable draft approved by the designer, with three differences: 2 factions instead of 4, no territory bonuses, and the panel over the planet.
+- Two factions with 4 territories each, in one piece: Junta at the top, and Baraza at the bottom. The factions and their colors are placeholders. [Proposed]
+- Each faction holds one Mine, one Fortress, one Shipyard and one Laboratory. The names have no effect yet.
+- **Choosing a faction:** the whole ring is shown without fog, with a card for each faction. A click on a card starts the campaign. The choice decides which part of the ring is the player's, and which part the fog hides. Factions have no other difference yet.
+- The view then moves to the player's arc. Drag to move, use the wheel or the + and - buttons to zoom. "Your arc" and "Whole ring" move the view by themselves.
+- **Fog of war:** the player's territories are clear, and their neighbors slightly darker. Everything else is dark, with a "?" and an unknown owner. A button turns the fog off, for testing.
+- Click a territory or its station to see its name, its owner and its neighbors. White arrows mark the borders between factions: a click on one shows the territory behind it.
+- The other stations are scenery, except the main building of each faction. They have no effect yet.
+- Pictures come from `Assets/Bases`. They stay out of Git, because of their licence. [Decided] A missing one is replaced by the station's initial.
+- Territories are stored as a list of neighbors, so that the map can change shape later. [Proposed]
+
+### Attacking
+
+- Select an enemy territory on the border, then "Attack from" one of its neighbors. The last enemy territory can be attacked from both sides.
+- The fight is a normal [skirmish](SKIRMISH.md), always with the same starting scrap. It shows the stations of the two territories, never random ones. [Decided] The player's is on the left, the enemy's on the right.
+- The opponent is always Easy for now (`OPPONENT` in `campaign_map.gd`). [Decided for the first one, open for the others]
+- **If the attacker wins, it takes the territory. If the defender wins, it takes the territory the attack came from.** After a draw, nothing changes. [To test]
+- Before the first wave, the player can go back to the map at no cost. After that, giving up counts as a defeat, after a warning.
+- The campaign ends when one faction holds all 8 territories. [Proposed] At least 4 skirmishes are needed.
+
+### In the code
+
+| File | What it does |
+|---|---|
+| `Scenes/Campaign/campaign_map.gd` | Factions, territories, neighbors, attacks and what the fog hides, with no graphics |
+| `Scenes/Maps/campaign.gd` | The screen: view, stations, names, panel and buttons. It opens the skirmish and gets its result |
+| `Scenes/Maps/skirmish.gd` | The skirmish screen, the same as in Skirmish test |
+| `Scenes/Campaign/map_world.gd` | The planet, both rings and the fog, drawn at a low resolution |
+| `Tests/campaign_tests.gd` | Tests of the map |
 
 ### Passive upgrades
 
@@ -26,29 +59,8 @@ They belong to the campaign. [Decided] Their code works and is tested, but skirm
 
 ## Next
 
-**The ring map, playable from Campaign test.** The visual reference is [campaign-map](campaign-map/README.md): a picture of the goal to recreate in Godot, not code to port.
-
-### What it must do [Decided]
-
-- An artificial ring around a planet, split into 8 territories. A natural ring of rocks turns slowly in the background.
-- It opens zoomed in on the player's arc, and zooms out to the full ring. It has fog of war.
-- The player chooses a faction.
-- A skirmish started from the map shows the stations of the two territories involved: the attacker's and the defender's. Never random ones.
-- The station pictures stay out of Git, because of their licence.
-- The first playable version probably has 2 factions, and the final game 8. [Decided in principle] The visual reference shows 4.
-- Territories are stored as a list of neighbors, so that the map can later become 3 tracks with up to 24 territories. [Proposed]
-
-### Plan [Proposed]
-
-One step at a time, with a stop after each one to try it.
-
-1. **The map, to look at.** The planet, both rings, the stations, the fog, dragging and zooming. Clicking a territory shows its name, its owner and its neighbors. Campaign test opens it.
-   - Territories, owners, neighbors and what the fog hides go in a file without graphics, with its own tests, as in `skirmish_match.gd`.
-   - A missing station picture is replaced by the station's initial, as in the visual reference.
-2. **Choosing a faction,** before the map opens. The view starts on that faction's arc.
-3. **A skirmish from the map.** Clicking a neighboring enemy territory starts it, with the right two stations. The result comes back to the map, and the territory changes owner. Rivals do not move yet.
-
-Scrap, research and territory bonuses come after step 3, once their [open questions](#open-questions) are answered.
+1. **Playtest** the ring map. The table and the questions are in [STATUS.md](../STATUS.md#campaign-playtest).
+2. **What comes after is not decided.** Two candidates [Proposed]: other opponents than Easy, or scrap and research between skirmishes. Scrap, research and territory bonuses first need answers to the [open questions](#open-questions).
 
 ## Later and ideas
 
@@ -60,6 +72,7 @@ Scrap, research and territory bonuses come after step 3, once their [open questi
 - There is one resource: scrap. [Decided]
 - Research is instant, and done at the main building. The player chooses what to research. [Decided]
 - Conquering a faction does not unlock its technology. [Decided]
+- The final game has 8 [factions](#factions). [Decided in principle]
 - Territories boost different parts of the economy. [Decided] The details are open.
 - The greedy or aggressive choices are made here, not in skirmishes. [Decided]
 - Fleets grow over the campaign. [Decided]
@@ -78,7 +91,7 @@ So each faction always holds one unbroken piece of the ring, with two borders at
 
 ### First rules to try [Proposed]
 
-- **Territories:** 4 factions with 2 each, as in the visual reference. Conquering everything then takes at least 6 won skirmishes. With the 2 factions of a first version, each could hold 4.
+- **Territories:** 4 factions with 2 each, as in the visual reference. Conquering everything then takes at least 6 won skirmishes.
 - **Turn:** a faction attacks left, attacks right, or fortifies. The player acts first, then each rival.
 - **Attacks:** a faction can be attacked only once per turn, and the player defends about once every 2 or 3 turns.
 - **Fights between rivals** are decided by a strength roll, not simulated.
@@ -88,7 +101,7 @@ So each faction always holds one unbroken piece of the ring, with two borders at
 
 ### Steps [Proposed]
 
-1. **Ring map where rivals never move,** like Mechabellum's solo mode. This is what [Next](#next) builds.
+1. **Ring map where rivals never move,** like Mechabellum's solo mode. Built, against an Easy opponent.
 2. **Scrap and research** between skirmishes.
 3. **Rivals attack and conquer.**
 4. **Three tracks, with up to 24 territories,** for more choices. Then perhaps alliances.
@@ -126,6 +139,8 @@ How the odds of one skirmish add up, from 2 territories to all 8, if every fight
 - What does each territory give, and how much?
 - Is research a tree, random bonuses, or a mix?
 - Are the specialists of other factions available from the start, or only after taking one of their stations?
+- Which opponents come after the first one, and in which order?
+- What happens when a faction loses its main building?
 - How much influence wins the campaign? Until now, the goal was to conquer the whole ring.
 - How do rivals get stronger over time?
 - Does each skirmish restart with the same scrap, or with more ships later in the campaign?

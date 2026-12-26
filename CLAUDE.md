@@ -10,7 +10,7 @@ Ponyo In Space is a space autobattler made in Godot 4.4. `README.md` explains th
 
 ## After a change
 
-1. If combat, stats or skirmish rules changed, run both test scripts. If a result changes on purpose, update the expected results in the script.
+1. If combat, stats or skirmish rules changed, run the battle and skirmish test scripts. If campaign rules changed, run `campaign_tests.gd`. If a result changes on purpose, update the expected results in the script.
 2. If stats or rules changed, run the simulations they affect. `update_docs.gd` warns when results are older than the rules.
 3. Run `Simulations/update_docs.gd`. Never edit a table between `generated` comments by hand.
 4. Update **Built now** in the area file, then `STATUS.md` and `LOG.md`. No approval needed.

@@ -9,9 +9,7 @@ extends CanvasLayer
 func _ready():
 	battle.text = "BATTLE TEST"
 	skirmish.text = "SKIRMISH TEST"
-	# Not built yet: see docs/CAMPAIGN.md.
-	campaign.text = "CAMPAIGN TEST (SOON)"
-	campaign.disabled = true
+	campaign.text = "CAMPAIGN TEST"
 	unused_row.visible = false
 	battle.grab_focus()
 
@@ -22,7 +20,7 @@ func _on_sim_button_pressed():
 	get_tree().change_scene_to_file("res://Scenes/Maps/Skirmish.tscn")
 
 func _on_devmap_button_pressed():
-	pass # Campaign test
+	get_tree().change_scene_to_file("res://Scenes/Maps/Campaign.tscn")
 
 func _on_map_button_pressed():
 	pass

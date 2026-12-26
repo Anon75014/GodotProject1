@@ -14,10 +14,10 @@ The game has three levels. [Decided] Skirmishes are the focus for now.
 
 | | Skirmish test | Campaign test | Battle test |
 |---|---|---|---|
-| State | **Main focus**, playable and fun | Not built, disabled in the menu | Playable, used for balancing |
+| State | **Main focus**, playable and fun | First version playable: conquer the ring, against an Easy opponent | Playable, used for balancing |
 | One game | One match, wave after wave | Conquering a ring of territories, one skirmish at a time | One battle |
-| Your fleet | The whole fleet launches again with each wave | Grows over the campaign | Up to 4 ships, free |
-| Between fights | Buy and move ships, load active weapons | Spend scrap on research, choose the next fight | Retry with the same formation |
+| Your fleet | The whole fleet launches again with each wave | As in a skirmish. Later, it grows over the campaign | Up to 4 ships, free |
+| Between fights | Buy and move ships, load active weapons | Choose the next fight. Later, spend scrap on research | Retry with the same formation |
 | Ships that cross | Damage the enemy base | As in a skirmish | Leave the field |
 | You lose when | Your base reaches 0 HP | You have no territories left | |
 | Main fun | Placing ships and countering the enemy | Choosing the next fight, between greedy and aggressive | Finding a better formation |
@@ -82,6 +82,7 @@ Run them from the project folder, with `godot --headless --path . --script` foll
 |---|---|---|
 | `res://Tests/reference_fights.gd` | Tests the combat rules | |
 | `res://Tests/skirmish_tests.gd` | Tests the skirmish rules. With `-- --part=1/10`, one share out of 10: run them all at once to finish in 30 s | 2 min |
+| `res://Tests/campaign_tests.gd` | Tests the campaign map | 1 s |
 | `res://Simulations/run_simulation.gd` | Every fleet of 4 against every other one | 30 s |
 | `res://Simulations/run_simulation.gd -- --fleets` | Likely formations against the eight enemy fleets | |
 | `res://Simulations/run_skirmishes.gd` | Scripted plans play skirmishes against each other, and a simulated player faces each opponent | 4 min |

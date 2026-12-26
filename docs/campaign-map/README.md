@@ -1,6 +1,6 @@
 # Campaign map: visual reference
 
-A clickable draft of the map for **Campaign test**. Open `index.html` in a browser: drag, zoom, tap a territory, switch the fog off. The designer approved its look. It is a picture of the goal, not code to port: recreate it in Godot. The campaign itself is described in [CAMPAIGN.md](../CAMPAIGN.md).
+A clickable draft of the map for **Campaign test**. Open `index.html` in a browser: drag, zoom, tap a territory, switch the fog off. The designer approved its look. It is a picture of the goal, not code to port. The Godot version is built: what it does, and how it differs, is in [CAMPAIGN.md](../CAMPAIGN.md#the-map).
 
 **Station pictures** load from `Assets/Bases`. Most are not in Git, because of their licence: never copy them here or embed them in the page. A missing picture is replaced by the station's initial.
 

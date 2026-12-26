@@ -1,12 +1,29 @@
 # Status
 
-Last updated: 25 December 2026. The history is in [LOG.md](LOG.md).
+Last updated: 26 December 2026. The history is in [LOG.md](LOG.md).
 
 ## Current goal
 
 **Playtest [skirmishes](docs/SKIRMISH.md) without a fleet limit.** Both sides have the same income, and only the player has active weapons.
 
-**Being planned:** the [ring map](docs/CAMPAIGN.md#next) of the campaign. Nothing is built yet.
+**Playtest the [campaign](docs/CAMPAIGN.md#built-now) too:** its first version can be played from start to finish.
+
+## Campaign playtest
+
+Try each faction once.
+
+| Date | Player | Faction | Result | Skirmishes | Territories lost | Another campaign at once? |
+|---|---|---|---|---|---|---|
+| | | Junta | | | | |
+| | | Baraza | | | | |
+
+**Questions**
+
+- Is choosing the next fight interesting, or are all fights the same?
+- Is losing the territory you attacked from a good risk, or only frustrating?
+- Do I want to start the next fight at once? Is a whole campaign too long?
+- Is it clear who holds what, what the fog hides, and how to attack?
+- Are the choice of a faction, dragging, zooming and the first view comfortable?
 
 ## Skirmish playtest
 
@@ -34,6 +51,8 @@ Play at least one match against Easy and Normal. Let a new player try Easy first
 
 | Area | Problem |
 |---|---|
+| Campaign | All fights are alike: the opponent is always Easy, never attacks, and nothing carries over from one skirmish to the next |
+| Campaign | It is not saved. Going back to the main menu ends it |
 | Skirmish | Without a fleet limit, one more ship is [almost always the best purchase](docs/BALANCE.md#skirmish-results). Active weapons and Sentries look like traps |
 | Skirmish | The side ahead after 5 waves [usually wins](docs/BALANCE.md#skirmish-results), so coming back may be too hard |
 | Skirmish | Normal is [the hardest opponent](docs/BALANCE.md#skirmish-results), despite its name. Defender and Adapter are now easy |

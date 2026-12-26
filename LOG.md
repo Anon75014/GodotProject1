@@ -6,6 +6,21 @@ It starts on 24 December 2026, with Crossfire, the former name of the skirmish. 
 
 **Types:** *Playtest* is something noticed while playing. *Request* and *Question* come from the designer. *Decision* is settled. *Rejected* keeps the reason, so that we do not repeat the debate. *Test* is a simulation result.
 
+## 26 December 2026
+
+### The ring map becomes playable
+
+| Area | Type | What was raised | Outcome |
+|---|---|---|---|
+| Campaign | Decision | Build the ring map with the suggested steps. | The three steps are built, one at a time: the map, choosing a faction, then skirmishes from the map. |
+| Campaign | Request | Two factions in the first version, while the visual reference shows four. | Junta and Baraza with 4 territories each, and the colors of the reference as placeholders. Its bonuses are left out, because what territories give is still open. |
+| Campaign | Request | Choose between two factions, which decides the player's part of the ring and what the fog hides. | Built. The ring stays the same for both: Junta plays from the top, Baraza from the bottom. |
+| Campaign | Request | Start skirmishes from the map. The first opponent is Easy, the others will be chosen later. | Built, with Easy every time for now. The skirmish shows the stations of the two territories. |
+| Campaign | Question | What happens when an attack fails? | Not answered yet. Built with the rule already written for the ring: the defender takes the territory the attack came from. To test. |
+| Campaign | Question | Can a player avoid a defeat by leaving the skirmish? | No. Leaving is free before the first wave, and counts as a defeat after it, with a warning. |
+| Campaign | Question | When does the campaign end? | For now, when one faction holds the whole ring. How influence wins is still open. |
+| Project | Request | Document what has been done. | Finished points left the plan of the campaign, and the campaign has its own playtest table. |
+
 ## 25 December 2026
 
 ### The ring map comes next, with a world around it

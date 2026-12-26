@@ -1,6 +1,6 @@
 # Skirmish
 
-A short base battle: one match of a larger [campaign](CAMPAIGN.md). [Decided] For now it is played alone, as **Skirmish test** in the menu. The player builds an army that fights on its own, wave after wave. Inspired by Direct Strike.
+A short base battle: one match of a larger [campaign](CAMPAIGN.md). [Decided] It is played alone, as **Skirmish test** in the menu, or from the [campaign map](CAMPAIGN.md#attacking), with the same rules. The player builds an army that fights on its own, wave after wave. Inspired by Direct Strike.
 
 The question to answer: **does the player have an interesting choice at almost every wave?**
 
@@ -59,7 +59,7 @@ Combat rules and ship stats are the same as in Battle test, except for these:
 - **The income is the same for both sides, whatever they own.** [Decided] It arrives when the fight is over. When ships earned income, building them was the obvious best choice.
 - **A fleet has no largest size.** [Decided] Only scrap, the space in the spawn area and other things to buy limit it. About 21 ships fit in the area. A limit for each wave was tried, and felt annoying.
 - The starting scrap, the income, the base HP and the prices of active weapons are numbers to try. [Proposed]
-- The end of a match shows the scrap that was not spent, as "Scrap saved for the campaign". It has no effect yet: it tests whether players feel like saving. [Proposed]
+- The end of a match shows the scrap that was not spent, as "Scrap saved for the campaign", or "Unspent scrap" in a campaign. It has no effect yet: it tests whether players feel like saving. [Proposed]
 - Destroying ships gives no scrap. The winning side already gains base damage and information.
 
 ### Active weapons
@@ -141,13 +141,14 @@ Aggressor, Defender and Adapter never move ships, and place new ones without loo
 - **Click a ship of the shop to buy it.** It goes to the middle of the spawn area, or to the closest free place: in front, then behind, then in the rows above and below. It can also be dragged from the shop.
 - Drag a ship to move it, in the layout or, between fights, in the spawn area: the result is the same. Drag it onto the shop to sell it.
 - The ship that was just bought, moved or clicked shows its range. The next click anywhere hides it.
-- Each match picks a random background and a random station for each side (`BASE_PICTURES` in `skirmish.gd`). This is only for looks. Most stations are not in Git, because their licence forbids sharing the files. Copy them by hand into `Assets/Bases`; without them, both sides use `Base_1.png`.
+- Each match picks a random background and, in Skirmish test, a random station for each side (`BASE_PICTURES` in `skirmish.gd`). This is only for looks. Most stations are not in Git, because their licence forbids sharing the files. Copy them by hand into `Assets/Bases`; without them, both sides use `Base_1.png`.
 - The shop has three tabs: **Ships**, **Active** and **Defense**. Sentries are in Defense.
 - With the Active tab open, click a ship of the next wave to load its active weapon, and again to cancel it. The card can also be dragged onto the ship.
 - Sentries are bought between fights only. Click one in the shop to put it in the middle of its zone, or drag it from the shop. It can then be moved, or dragged back to the shop to cancel it.
 - The large button and Space start the next wave, and pause during a fight.
 - Both sides of the battlefield have the same size. The HP of each base is at the top of its area, as a number and a bar.
 - "Play again" restores the starting purchases. "Surprise me" picks an opponent at random and names it at the end.
+- **In a campaign,** the map chooses the opponent and the two stations. "Back to the map" and "Give up" replace "Main menu" and "Play again".
 
 ### Why it works this way
 
@@ -176,7 +177,7 @@ Aggressor, Defender and Adapter never move ships, and place new ones without loo
 | `Scenes/Battle/combat_sim.gd` | What active weapons hit, along with the rest of combat |
 | `Custom_Ressources/PrototypeShipData.gd` | The numbers of the active weapons, the passive upgrades and the Sentry |
 | `Scenes/Battle/skirmish_ai.gd` | The opponents. They use the same functions as the player and see no more |
-| `Scenes/Maps/skirmish.gd` | The screen |
+| `Scenes/Maps/skirmish.gd` | The screen, for Skirmish test and for the campaign |
 | `Scenes/Battle/battle_view.gd` | Ships and shots on screen, shared with Battle test |
 
 ## Next

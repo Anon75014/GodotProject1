@@ -1,5 +1,5 @@
 extends Node2D
-# The Skirmish test screen. The player's fleet flies from left to right.
+# The skirmish screen, for Skirmish test and for the campaign. The player's fleet flies from left to right.
 # The rules, prices and scouting are in skirmish_match.gd, the opponents in skirmish_ai.gd.
 #
 #   base (spawn) | turrets     combat area     enemy turrets | enemy base (spawn)
@@ -13,6 +13,8 @@ extends Node2D
 # During a fight, the next wave is only shown in the layout. Turrets are bought between fights.
 #
 # When a fight is over, the match waits until the player starts the next wave.
+#
+# The campaign (campaign.gd) fills "campaign" before it opens this screen, and waits for the "left" signal.
 #
 # Ships with an active upgrade glow in the combat area. Dragging from one slows time and aims; releasing fires.
 
@@ -54,6 +56,7 @@ const BASE_PICTURES := {
 	}
 }
 # Most pictures are not in Git, because of their licence. This one is, and replaces them when they are missing.
+const OTHER_BRIGHTNESS := {"military_defence_station.png": 1.1, "massive_shipyard_station.png": 1.5} # Only in the campaign.
 const DEFAULT_BASE_PICTURE := "Base_1.png"
 const SAME_PICTURE := ["Base_1.png", "orbital_command_station.png"] # Two copies of one picture: never both in a match.
 const BASE_SIZE := SPAWN_WIDTH - 6.0 # In pixels. The whole picture fits.
@@ -120,6 +123,11 @@ enum Shop { SHIPS, PASSIVES, ACTIVES, DEFENSE }
 # The tabs of the shop, in order. Passive upgrades are kept for the campaign: skirmishes do not sell them.
 const SHOP_TABS := {Shop.SHIPS: "Ships", Shop.ACTIVES: "Active", Shop.DEFENSE: "Defense"}
 
+# In a campaign only. NONE if the player leaves before the first wave.
+signal left(result: SkirmishMatch.Result)
+
+# Empty in Skirmish test. {"stations": {"player", "enemy"}, "opponent", "title", "outcomes": a text for each result}
+var campaign := {}
 var phase := Phase.SETUP
 var paused := false
 var accumulator := 0.0
@@ -179,6 +187,8 @@ var scrap_label: Label
 var income_label: Label
 var hint_label: Label
 var opponent_select: OptionButton
+var leave_button: Button
+var give_up_dialog: ConfirmationDialog
 var start_button: Button
 var result_panel: PanelContainer
 var result_title: Label
@@ -322,7 +332,21 @@ func _build_ui() -> void:
 	opponent_select.item_selected.connect(_on_opponent_selected)
 	add_child(opponent_select)
 	start_button = _add_button(Rect2(menu.position.x, menu.position.y + 76.0, menu.size.x, 150), 34, _on_start_pressed)
-	_add_button(Rect2(menu.position.x, menu.position.y + 242.0, menu.size.x, 68), 22, _go_to_menu).text = "Main menu"
+	leave_button = _add_button(Rect2(menu.position.x, menu.position.y + 242.0, menu.size.x, 68), 22, _leave)
+	if not campaign.is_empty():
+		opponent_choice = campaign["opponent"]
+		opponent_select.visible = false
+		var title = _add_label(Rect2(menu.position, Vector2(menu.size.x, 60)), 20, HORIZONTAL_ALIGNMENT_CENTER)
+		title.text = "%s\nOpponent: %s" % [campaign["title"], opponent_choice]
+		give_up_dialog = ConfirmationDialog.new()
+		give_up_dialog.title = "Give up"
+		give_up_dialog.dialog_text = "Giving up counts as a defeat.\n" + campaign["outcomes"][SkirmishMatch.Result.ENEMY]
+		give_up_dialog.ok_button_text = "Give up"
+		give_up_dialog.cancel_button_text = "Keep fighting"
+		give_up_dialog.confirmed.connect(func(): left.emit(SkirmishMatch.Result.ENEMY))
+		give_up_dialog.theme = Theme.new()
+		give_up_dialog.theme.default_font_size = 24
+		add_child(give_up_dialog)
 	_build_result_panel()
 
 
@@ -391,7 +415,7 @@ func _build_result_panel() -> void:
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		content.add_child(label)
 	var retry_button = Button.new()
-	retry_button.text = "Play again"
+	retry_button.text = "Play again" if campaign.is_empty() else "Back to the map"
 	retry_button.custom_minimum_size = Vector2(0, 60)
 	retry_button.add_theme_font_size_override("font_size", 24)
 	retry_button.pressed.connect(_on_retry_pressed)
@@ -460,6 +484,11 @@ func _new_match() -> void:
 
 
 func _pick_bases() -> void:
+	if not campaign.is_empty():
+		for side in campaign["stations"]:
+			var file = campaign["stations"][side] + ".png"
+			_set_base_picture(side, file if ResourceLoader.exists(BASE_FOLDER + file) else DEFAULT_BASE_PICTURE)
+		return
 	for side in ["player", "enemy"]:
 		var choices = BASE_PICTURES[side].keys().filter(func(file): return ResourceLoader.exists(BASE_FOLDER + file))
 		if side == "enemy" and base_pictures["player"] in SAME_PICTURE:
@@ -501,7 +530,23 @@ func _on_start_pressed() -> void:
 
 
 func _on_retry_pressed() -> void:
-	_new_match()
+	if campaign.is_empty():
+		_new_match()
+	else:
+		_leave()
+
+
+# In a campaign, leaving a skirmish that has started is a defeat. Before that, it costs nothing.
+func _leave() -> void:
+	if campaign.is_empty():
+		_go_to_menu()
+	elif phase in [Phase.SETUP, Phase.RESULT]:
+		left.emit(game.result)
+	else:
+		paused = phase == Phase.COMBAT
+		_refresh()
+		give_up_dialog.popup_centered()
+		give_up_dialog.get_cancel_button().grab_focus() # So that Space, which pauses, never gives up.
 
 
 func _go_to_menu() -> void:
@@ -639,10 +684,12 @@ func _finish_match() -> void:
 		SkirmishMatch.Result.ENEMY: "DEFEAT",
 		SkirmishMatch.Result.DRAW: "DRAW"
 	}[game.result]
-	result_label.text = "Opponent: %s\nYour base: %d HP\nEnemy base: %d HP\nEnemy fleet: %s\nWaves: %d\n\nScrap saved for the campaign: %d" % [
+	result_label.text = "Opponent: %s\nYour base: %d HP\nEnemy base: %d HP\nEnemy fleet: %s\nWaves: %d\n\n%s: %d" % [
 		opponent_style, _shown_hp(game.player), _shown_hp(game.enemy), _describe(game.enemy.ships),
-		game.wave, game.player.scrap
+		game.wave, "Scrap saved for the campaign" if campaign.is_empty() else "Unspent scrap", game.player.scrap
 	]
+	if not campaign.is_empty():
+		result_label.text += "\n\n" + campaign["outcomes"][game.result]
 	result_panel.visible = true
 
 
@@ -681,6 +728,7 @@ func _refresh() -> void:
 		start_button.text = "Start wave %d" % (game.wave + 1)
 	else:
 		start_button.text = "Resume" if paused else "Pause"
+	leave_button.text = "Main menu" if campaign.is_empty() else "Back to the map" if phase in [Phase.SETUP, Phase.RESULT] else "Give up"
 	start_button.disabled = phase == Phase.RESULT or (phase == Phase.SETUP and game.player.ships.is_empty())
 	_refresh_layouts()
 	_refresh_ghost()
@@ -835,7 +883,7 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
 			if aim.is_empty():
-				_go_to_menu()
+				_leave()
 			aim = {}
 		elif event.keycode == KEY_SPACE and phase in [Phase.COMBAT, Phase.BETWEEN_WAVES]:
 			_on_start_pressed()
@@ -1133,7 +1181,7 @@ func _draw_base(side: String, is_player: bool) -> void:
 	)
 	var picture = _base_rect(is_player)
 	draw_set_transform(picture.get_center(), 0.0, Vector2(1.0 if is_player else -1.0, 1.0))
-	var brightness: float = BASE_PICTURES[side].get(base_pictures[side], 1.0)
+	var brightness: float = BASE_PICTURES["player"].merged(BASE_PICTURES["enemy"]).merged(OTHER_BRIGHTNESS).get(base_pictures[side], 1.0)
 	var tint = Color(BASE_TINTS[side] * brightness, 1.0)
 	draw_texture_rect(base_textures[side], Rect2(-picture.size * 0.5, picture.size), false, tint)
 	draw_set_transform(Vector2.ZERO)
